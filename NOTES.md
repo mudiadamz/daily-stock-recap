@@ -2,17 +2,21 @@
 
 ## Status
 
-v0.1.1, 2026-12-23. The page works and is live: https://stok.admuiux.com. It shows this repository's GitHub Pages site. The code is at https://github.com/mudiadamz/daily-stock-recap; every push to `main` puts it online again.
+v0.2.0, 2026-12-24. The page works and is live: https://stok.admuiux.com. It shows this repository's GitHub Pages site. The code is at https://github.com/mudiadamz/daily-stock-recap; every push to `main` puts it online again.
 
 The first address, https://sisa-stok.vercel.app, stays online as it is, without a redirect: notes are saved in the browser under the address they were typed at, so whoever started there keeps them only there. A push to `main` updates it too. Do not remove `vercel.json`, `.vercelignore` or the Vercel project; `.vercelignore` keeps everything the page does not need off that address.
 
-Tested with Node 22.24 (121 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
+v0.2.0 adds money that goes out, what is left of the day's money, sales without items ("jual 150rb") and the month. Tested with Node 22.24 (170 tests) and headless Chrome at 360 and 320 px wide: everything listed below again, and an expense typed between the sales, moved and moved back, an expense without an amount, more out than in, closing with a double tap, undoing, two closes on one date, a day closed the next morning, a new month, clearing and undoing it, a tab that missed the closing, full, blocked and damaged storage, and a value that v0.1.1 really saved (`tests/data/`). No sideways scroll, no console error.
+
+The steps of the film (`docs/demo-steps.json`) were run on v0.1.1 and on v0.2.0 side by side: the same texts and numbers in the same places. The only difference is the small "+ Uang keluar" above the sales, so the film stays.
+
+v0.1.0 and v0.1.1 were tested with Node 22.24 (121 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
 
 With v0.1.0 the same browser check was run on the first live address, 360 and 320 px wide, and one evening was typed there by hand at 360 px: the example, a day with a typing mistake, its question, the text copied, the picture, closing, undoing, reload. No error, no other host asked.
 
 v0.1.1 was checked on https://stok.admuiux.com in headless Chrome at 360 px wide: the example, a day typed by hand with "Bandung 40100" in it, closing, reload with the notes still there. No error, no sideways scroll, all 30 files answer 200, no other host asked. The same steps pass on the first address, which answers 200 without a redirect.
 
-HTML, CSS and scripts together are 205 KB; the live address sends them as 76 KB.
+HTML, CSS and scripts together are 260 KB.
 
 ## The five checks (written before any code)
 
@@ -43,19 +47,29 @@ HTML, CSS and scripts together are 205 KB; the live address sends them as 76 KB.
 - "Tutup hari" makes what is left the opening stock, with its prices. A second tap changes nothing, and it can be undone.
 - The recap as WhatsApp text and as a picture, both from the same data. The text can be pasted back as opening stock, without the prices.
 - Sales without any stock already give a total and a recap.
-- 121 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
+- Money out: a third note, closed behind "+ Uang keluar". Every expense is listed with its amount, or asked about. It never changes the stock.
+- An expense between the sales ("bayar listrik 50rb") is not counted as a sale. One tap moves it to the third note, and that can be undone.
+- "jual 150rb" alone is the sales of the day. Next to items it is asked: their total, or extra money?
+- Money in, money out and what is left, on the page, in the text and in the picture. Never called profit. Without an expense all of that stays away.
+- The month: closing a day keeps its date, in and out. Totals, the days, the months before, and a text to send. Undoing a close takes its record back.
+- 170 `node --test` tests. For v0.2.0 they were written first too (commit `e14b37a`). Of the first 121, 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not. The same for made-up expenses and for three months of closed days.
 
 ## Left
 
 - Real phones: the share sheet, the keyboard, and saving a picture inside the browsers of other apps were only simulated.
 - Nobody who runs a warung has tried it. "Clear in ten seconds" is judged from screenshots.
 - The preview of a shared link (`docs/og.png`) is checked by its tags and its size, not yet by sending the link in WhatsApp.
-- Only the day before is kept, for undoing and sending again. There is no history, and no total for a week.
+- Only the day before is kept whole, for undoing and sending again. Of older days only the date and the money are left, not the goods. There is no total for a week.
+- Days closed before v0.2.0 are not in the month.
+- The month is in this browser only. There is no way yet to take it to another phone, except as text.
+- "beli risol 10 30rb" can come into the stock or go out as money, not both with one answer.
+- One answer about "for all, or for one" holds for every expense in the note, as it does for prices.
+- An open question about an expense also marks the total of the sales as not complete.
 - Two sums with the same result on one line ("risol 4+2, kopi 5+1") are counted right, but a question about the second shows the first one's text ("kopi 4+2").
-- Money that is not a sale ("bayar listrik 50rb", "utang Bu Sri 20rb") is shown as not read. It is never counted.
+- Debts ("utang Bu Sri 20rb") are shown as not read. They are never counted.
 - A recap pasted back as opening stock gives what was left, but not the prices.
-- Cost and profit are not there, only what was sold.
-- Two tabs share one day: the last change wins.
+- Profit is not there: what was bought today is not what today's sales cost.
+- Two tabs share one day: the last change wins, but a tab that missed a closing goes on with the closed day instead of taking it back.
 - With 40 items a key press takes about 0.1 s in Chrome slowed down six times. Fine for a warung, slow for a shop with hundreds of items.
 - The browser check and the script that draws `docs/og.png` are in `.work/`, which is not in the repository. The film can be made again from `docs/demo-steps.json`.
 
@@ -63,13 +77,17 @@ HTML, CSS and scripts together are 205 KB; the live address sends them as 76 KB.
 
 - `src/chat-receipt/` holds modules copied unchanged from the chat-receipt project at commit `edfec9f` (v0.2.0), without its order list: the chat parser (`parse-order`, `split-line`, `place`, `order-item`, `order-tokens`, `order-words`, `two-lines`, `number-words`, `amounts`) and `format`, `wrap-text`, `dom`. To update them, copy them again; nothing in them is edited here.
 - There is no second parser. A thin layer swaps the words of a stock note ("laku", "tambah", "sisa", "habis") and the names already in the stock for stand-in words, lets the copied parser read the line, and puts them back.
-- The two notes are the only truth. Answers to questions are kept beside them, never written over what the person typed.
+- The records of the month are in the same saved value as the notes. Two values could be saved half: a day that is open again, but already in the month.
+- `read-money.js` reads amounts with the copied parser and takes the money out of the sales before `read-notes.js` reads them. `count-money.js` counts it, `month.js` adds up the days.
+- The notes are the only truth. Answers to questions are kept beside them, never written over what the person typed.
 
 ## Hardest decision
 
 What to do with "tambah risol 10, kopi 2, teh 1". It can mean that all three came in, or that only the risol did and the others were sold. Both are normal ways to write, and the wrong one puts a wrong number into tomorrow's opening stock, where nobody sees it any more. Guessing the usual reading would have made the page quieter. It asks instead, one question for the whole line. The same rule decides everything else: a question is allowed, a wrong number without a question never is. "Tutup hari" stays off until nothing is open.
 
 On the page: what may disappear. The headline, the privacy sentence and the hints pushed the one number people come for below the first screen. Now they give way after the example, after a reload and after closing, but never while typing, because the box would jump away under the finger. The privacy sentence moved next to "Kosongkan semua catatan".
+
+For v0.2.0: when a line between the sales is an expense. "bayar listrik 50rb" surely is one, "beli gas 22rb" too, unless gas is in the stock, and "plastik 5rb" can be either. Moving the clear ones by itself would have been quicker, and once in a while wrong without anyone noticing. So nothing moves without a tap, but several go with one. The words that already said something about the stock keep saying it; they only got one more answer.
 
 ## The mistakes
 
@@ -84,3 +102,7 @@ On the page: what may disappear. The headline, the privacy sentence and the hint
 - While removing answers to make a question shorter, "Ubah tulisannya" also went where it was the only way out: a typing mistake like "rsiol 3". It is back when nothing alike is in the stock, and two swapped letters are now recognised.
 - A long note on one line was slow, and the newer parser alone did not cure it: this project's own layer also went through the whole line again for each item, when putting the typed words back and for "habis". `tests/long-notes.test.js` counts the letters read.
 - With the newer parser "Bandung 40100" is no longer an item but "not read", and that made "risol 4 sisa 16" on the same line unread as well: "sisa" was distrusted whenever anything on the line was not read. All old tests were green; comparing old and new on made-up notes showed it. Now only a "sisa" that stands apart from its item is asked about.
+- "beli bahan total 5rb + 5.000 plastik" was read as one expense of 5.000 without a question: "plastik" is also a unit, so 5.000 of them. Made-up notes found it, not the tests written by hand.
+- "parkir jaya 19 laku" was taken for a parking fee. Comparing v0.1.1 and v0.2.0 on 5,000 made-up notes showed it. What still differs there is meant to: a "total 20rb" without items, and parking.
+- The first negative amount was red, like something that is wrong. Buying for three days is not, so it has the colour of every other amount.
+- "beli bahan buat tiga hari 260rb" was asked as three pieces. Seen only because it was typed for a picture.
