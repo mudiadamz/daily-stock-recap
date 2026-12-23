@@ -53,6 +53,7 @@ function readStockPrices(item, context) {
     if (price !== null && !written.has(entry.unit)) written.set(entry.unit, price);
   }
   item.prices = new Map([...remembered, ...written]); // what the notes say wins
+  item.typedUnits = [...remembered.keys()].filter((unit) => !written.has(unit)); // these can only be changed in their own field
 }
 
 function readPriceOfOne(entry, item, context) {

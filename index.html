@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- connect-src 'none': the browser itself blocks sending what is typed here. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Sisa Berapa: ketik yang laku, langsung tahu sisa stok</title>
+  <meta name="description" content="Ketik yang laku hari ini, langsung tahu sisa stok dan uangnya, siap dikirim ke WhatsApp. Gratis, tanpa daftar, dan catatanmu tidak dikirim ke mana pun.">
+  <meta name="theme-color" content="#b4e3c3">
+  <link rel="icon" type="image/png" sizes="64x64" href="./docs/icon-64.png">
+  <link rel="apple-touch-icon" href="./docs/icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <main>
+    <section class="notes">
+      <div class="inner">
+        <p class="brand">Sisa Berapa</p>
+        <h1>Ketik yang laku hari ini, langsung tahu sisa stok dan uangnya.</h1>
+
+        <div id="banner" class="banner" role="status" hidden>
+          <p id="banner-text"></p>
+          <div id="banner-choices" class="choices"></div>
+        </div>
+        <p id="storage-note" class="banner is-alert" role="status" hidden></p>
+
+        <details id="stock-box" class="box" open>
+          <summary><span class="box-title">Stok awal</span> <span id="stock-summary" class="box-note"></span></summary>
+          <textarea id="stock" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Stok awal" aria-describedby="stock-hint" placeholder="risol 20 @5rb&#10;kopi 15 @3rb"></textarea>
+          <p id="stock-hint" class="hint">Harga jual satunya boleh ditulis, boleh tidak.</p>
+        </details>
+
+        <div class="box">
+          <label for="sold" class="box-title">Laku hari ini</label>
+          <textarea id="sold" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="sold-hint" placeholder="risol 4, kopi 2"></textarea>
+          <p id="sold-hint" class="hint">Bisa juga <b>tambah risol 10</b>, <b>risol rusak 2</b>, <b>risol habis</b>, atau <b>risol sisa 8</b>.</p>
+        </div>
+
+        <button type="button" id="try-example" class="button wide">Coba contoh</button>
+        <p class="privacy">Catatan ini tidak dikirim ke mana pun. Semuanya tersimpan di HP ini sampai kamu ketuk Kosongkan.</p>
+        <noscript><p class="privacy">Halaman ini belum bisa jalan di sini. Coba buka lewat aplikasi internet yang lain, ya.</p></noscript>
+      </div>
+    </section>
+
+    <section class="count" id="count" aria-labelledby="count-title" hidden>
+      <div class="inner">
+        <div id="questions" class="notice" hidden>
+          <h2 id="questions-title" tabindex="-1">Ditanya dulu</h2>
+          <p id="questions-note"></p>
+          <ul id="question-list"></ul>
+        </div>
+
+        <h2 id="count-title">Sisa stok</h2>
+        <p id="no-stock" class="note" hidden>Stok awalnya belum diisi, jadi sisanya belum bisa dihitung.</p>
+        <ul id="items" class="items"></ul>
+
+        <details id="answers" class="answers" hidden>
+          <summary>Yang sudah kamu jawab (<span id="answer-count">0</span>)</summary>
+          <ul id="answer-list"></ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="recap" id="recap" aria-labelledby="recap-title" hidden>
+      <div class="inner">
+        <h2 id="recap-title">Rekap</h2>
+        <div id="bubble" class="bubble"></div>
+        <div class="field">
+          <label for="shop">Nama warung atau toko</label>
+          <input id="shop" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Boleh kosong">
+        </div>
+        <div id="actions">
+          <p id="problem" class="problem" role="status"></p>
+          <button type="button" id="send" class="button main wide">Kirim rekap</button>
+          <div class="two">
+            <button type="button" id="copy" class="button">Salin teks</button>
+            <button type="button" id="picture" class="button">Kirim gambar</button>
+          </div>
+          <p id="message" class="message" role="status"></p>
+          <img id="saved" class="saved" alt="Gambar rekap yang bisa disimpan" hidden>
+        </div>
+
+        <div class="closing">
+          <h2>Sudah selesai hari ini?</h2>
+          <p id="close-note"></p>
+          <button type="button" id="close-day" class="button wide">Tutup hari</button>
+        </div>
+        <button type="button" id="clear-all" class="remove">Kosongkan semua catatan</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="total-bar" class="total-bar" hidden>
+    <p><span id="bar-label"></span> <strong id="bar-total"></strong></p>
+    <a id="bar-link" href="#recap" class="button main">Lihat rekap</a>
+  </div>
+</body>
+</html>
