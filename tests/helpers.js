@@ -5,6 +5,12 @@ import { applyAction, createDay, setText } from "../src/day-state.js";
 export const dayWith = (stockText, soldText, today = "2026-12-23") =>
   setText(setText(createDay(), "stock", stockText, today), "sold", soldText, today);
 
+/** The same day with a third note: the money that went out. */
+export const withSpent = (day, spentText, today = "2026-12-23") => setText(day, "spent", spentText, today);
+
+/** What went out: [["gas", 22000]]. */
+export const outOf = (day) => countDay(day).expenses.map(({ name, amount }) => [name, amount]);
+
 /** What is left of everything: { risol: 16 }. */
 export const leftOf = (day) => Object.fromEntries(countDay(day).items.map(({ name, left }) => [name, left]));
 export const soldOf = (day) => Object.fromEntries(countDay(day).items.map(({ name, sold }) => [name, sold]));
@@ -22,4 +28,11 @@ export function tap(day, label) {
 export function fill(day, value) {
   const question = countDay(day).questions.find(({ field }) => field);
   return applyAction(day, question.field.toAction(value));
+}
+
+export function fakeStorage(entries = {}) {
+  const map = new Map(Object.entries(entries));
+  return {
+    map, getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key),
+  };
 }

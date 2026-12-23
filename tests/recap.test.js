@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildRecap, recapFileName, recapText } from "../src/recap.js";
 import { closeDay } from "../src/day-state.js";
-import { dayWith, leftOf, tap } from "./helpers.js";
+import { dayWith, leftOf, tap, withSpent } from "./helpers.js";
 
 const TODAY = "2026-12-23";
 const text = (day, shop = "") => recapText(buildRecap(day, { shop, today: TODAY }));
@@ -64,4 +64,30 @@ test("marks that WhatsApp would read as bold do not come from a name", () => {
 
 test("the name of the picture", () => {
   assert.equal(recapFileName(buildRecap(dayWith("a 1", ""), { shop: "Warung Bu Sari!", today: TODAY })), "rekap-warung-bu-sari-2026-12-23.png");
+});
+
+test("money out and what is left of the money, only when there is any", () => {
+  const day = dayWith("risol 40 @5rb", "risol 30");
+  assert.doesNotMatch(text(day), /uang/i);
+  assert.equal(text(withSpent(day, "beli bahan 60rb, gas 3 kg = 22rb\n2rb")), [
+    "*Rekap hari ini*", "Rabu, 23 Desember 2026", "",
+    "*Laku*", "risol 30 x 5.000 = 150.000", "*Total: Rp 150.000*", "",
+    "*Uang keluar*", "beli bahan = 60.000", "gas 3 kg = 22.000", "tanpa keterangan = 2.000", "*Total keluar: Rp 84.000*", "",
+    "*Sisa uang hari ini: Rp 66.000*", "",
+    "*Sisa stok*", "risol 10",
+  ].join("\n"));
+});
+
+test("more went out than came in", () => {
+  const recap = text(withSpent(dayWith("", "jual 50rb"), "bahan 60rb"));
+  assert.match(recap, /\*Sisa uang hari ini: -Rp 10\.000\*/);
+  assert.doesNotMatch(recap, /rugi|laba|untung/i);
+});
+
+test("what is left of the money says so when something is missing", () => {
+  assert.match(text(withSpent(dayWith("risol 20 @5rb, kopi 9", "risol 4, kopi 2"), "gas 5rb")), /\*Sisa uang, baru terhitung: Rp 15\.000\*/);
+  assert.match(text(withSpent(dayWith("risol 20 @5rb", "risol 4"), "gas 5rb, parkir")), /\*Sisa uang, baru terhitung: Rp 15\.000\*[\s\S]*Belum lengkap: 1/);
+  const unpriced = text(withSpent(dayWith("risol 20", "risol 4"), "gas 5rb"));
+  assert.match(unpriced, /\*Total keluar: Rp 5\.000\*/);
+  assert.doesNotMatch(unpriced, /Sisa uang/);
 });

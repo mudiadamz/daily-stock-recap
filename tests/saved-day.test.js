@@ -3,14 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closeDay, createDay } from "../src/day-state.js";
 import { createSavedDay } from "../src/saved-day.js";
-import { dayWith, leftOf } from "./helpers.js";
-
-function fakeStorage(entries = {}) {
-  const map = new Map(Object.entries(entries));
-  return {
-    map, getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key),
-  };
-}
+import { dayWith, fakeStorage, leftOf } from "./helpers.js";
 
 test("the day is back after a reload, also a closed one", () => {
   const storage = fakeStorage();
