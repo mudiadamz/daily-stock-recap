@@ -94,6 +94,8 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 .box { margin-top: .8rem; }
 .box-title { font-weight: 700; }
 .box summary { min-height: 1.9rem; }
+.box-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.box-head .remove { margin: -.7rem -.3rem -.5rem 0; padding: 0 .3rem; color: var(--ink); font-weight: 600; }
 .box-note { font-size: .95rem; }
 .box label { display: block; margin-bottom: .3rem; }
 .hint { margin-top: .35rem; font-size: .92rem; color: #2f3a63; }
@@ -153,6 +155,21 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 .price-line input { flex: none; width: 8.2rem; font-variant-numeric: tabular-nums; }
 .price-line .choices { width: 100%; }
 
+.item.is-money .left { font-size: 1.15rem; }
+
+/* Money: a name, a dotted way, an amount. */
+.day-money { margin-top: 1.7rem; }
+.sums { margin: .5rem 0 0; border-top: 2px solid var(--ink); font-variant-numeric: tabular-nums; }
+.sums div { display: flex; align-items: baseline; gap: .8rem; padding: .5rem 0; border-bottom: 1.5px solid var(--line); }
+.sums dt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sums dd { flex: none; margin: 0; font-weight: 700; text-align: right; }
+.sums .is-part { padding: .25rem 0 .25rem .9rem; border-bottom-style: dotted; color: var(--soft); font-size: .95rem; }
+.sums .is-part dd { font-weight: 500; }
+.sums .is-sum { align-items: center; border-bottom: 2px solid var(--ink); font-weight: 800; }
+.sums .is-sum dd { font-size: 1.35rem; font-weight: 800; }
+.sums .is-open dd { color: var(--alert); font-weight: 600; }
+.day-money .note { margin-top: .6rem; }
+
 .answers { margin-top: 1rem; }
 .answers summary { min-height: 2.75rem; padding: .55rem 0; font-weight: 700; }
 .answers li { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; border-bottom: 1.5px solid var(--line); }
@@ -186,6 +203,18 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 .saved { display: block; width: 60%; margin: .7rem auto 0; }
 .closing { margin-top: 1.7rem; padding-top: 1.2rem; border-top: 2px dashed var(--ink); }
 .closing p { margin: .25rem 0 .8rem; }
+.month { margin-top: 1.7rem; padding: 1rem 1rem 1.1rem; border-radius: var(--radius); background: var(--paper); scroll-margin-top: .5rem; }
+#recap-body[hidden] + .month { margin-top: 0; }
+.month-name { color: var(--soft); }
+.month-name:empty { display: none; }
+.month-note { margin-top: .6rem; color: var(--soft); }
+.month summary { min-height: 2.75rem; padding: .6rem 0; font-weight: 700; }
+.days { margin-bottom: .9rem; border-top: 1.5px solid var(--line); font-variant-numeric: tabular-nums; }
+.days li { padding: .5rem 0; border-bottom: 1.5px solid var(--line); }
+.day-line { display: flex; justify-content: space-between; gap: .8rem; }
+.day-story { font-size: .95rem; color: var(--soft); }
+#month-choices { margin-top: .8rem; }
+#month-choices:empty { display: none; }
 #clear-all { display: block; margin: 1rem auto 0; color: var(--ink); }
 .recap .privacy { margin-top: .2rem; text-align: center; }
 

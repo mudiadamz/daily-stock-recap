@@ -19,6 +19,9 @@ const isMoney = (token) => token.type === "price" || isBig(token);
 const isWord = (token) => token.type === "word" && /\p{L}/u.test(token.text);
 const low = (token) => token.text.toLowerCase();
 
+// "beli bahan buat 3 hari 60rb": not three of them.
+const isDuration = (text, { start, end }) => /(?:^|\s)(?:buat|untuk|utk)\s+$/i.test(text.slice(Math.max(0, start - 8), start)) && /^\s+(?:hari|minggu|bulan)(?!\p{L})/iu.test(text.slice(end, end + 10));
+
 function readTokens(source) {
   const text = normalize(source.replace(DASH_BEFORE_MONEY, "$1$2 "));
   return { text, tokens: tokenize(text) };
@@ -32,7 +35,7 @@ function readTokens(source) {
 export function readMoney(source) {
   const { text, tokens } = readTokens(source);
   const money = tokens.filter(isMoney);
-  const counts = tokens.filter((token) => token.type === "number" && !isBig(token));
+  const counts = tokens.filter((token) => token.type === "number" && !isBig(token) && !isDuration(text, token));
   const words = tokens.filter((token) => isWord(token) || (token.type === "equals" && token.word));
   const base = {
     amount: null, options: [], perOne: null, name: nameOf(text, money), words: words.map(low), hasMoney: money.length > 0, count: counts[0]?.value ?? null,

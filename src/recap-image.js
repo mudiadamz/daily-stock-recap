@@ -74,28 +74,36 @@ function layOut(context, recap) {
     rule(COLOR.ink);
   };
 
+  const band = (label, value, isWhole) => {
+    const top = y;
+    steps.push(() => {
+      context.fillStyle = isWhole ? COLOR.ink : COLOR.alert;
+      context.fillRect(PAPER.left, top, PAPER.right - PAPER.left, 54);
+    });
+    write(label, LEFT, top + 34, font(600, 16), "#ffffff");
+    write(value, RIGHT, top + 36, font(800, 25), isWhole ? COLOR.accent : "#ffffff", "right");
+    y += 54;
+  };
+
   paragraph(`Rekap ${recap.shop || "hari ini"}`, font(800, 24), COLOR.ink, 29, RIGHT - LEFT);
   y -= 4;
   paragraph(recap.dateText, font(400, 14), COLOR.soft, 18, RIGHT - LEFT);
   y -= 12;
 
-  if (recap.sales.length > 0) {
+  if (recap.sales.length > 0 || recap.otherSales) {
     heading("Laku");
     for (const { name, count, price, amount, isUnpriced } of recap.sales) {
       if (amount === null) row(name, count, { detail: isUnpriced ? "belum ada harga" : "" });
       else row(name, amount, { detail: `${count}${price === null ? "" : ` x ${price}`}${isUnpriced ? ", ada yang belum ada harganya" : ""}` });
     }
+    if (recap.otherSales) row(recap.otherSales.name, recap.otherSales.amount);
   }
-  if (recap.total) {
-    const top = y;
-    const isWhole = recap.totalLabel === "Total";
-    steps.push(() => {
-      context.fillStyle = isWhole ? COLOR.ink : COLOR.alert;
-      context.fillRect(PAPER.left, top, PAPER.right - PAPER.left, 54);
-    });
-    write(recap.totalLabel, LEFT, top + 34, font(600, 16), "#ffffff");
-    write(recap.total, RIGHT, top + 36, font(800, 25), isWhole ? COLOR.accent : "#ffffff", "right");
-    y += 54;
+  if (recap.total) band(recap.totalLabel, recap.total, recap.totalLabel === "Total");
+  if (recap.money) {
+    heading("Uang keluar");
+    for (const { name, amount } of recap.money.lines) row(name, amount);
+    if (recap.money.lines.length > 1) row("Total keluar", recap.money.out);
+    if (recap.money.left) band(recap.money.leftLabel, recap.money.left, recap.isComplete);
   }
   for (const [title, list] of [["Masuk", recap.added], ["Rusak atau tidak dijual", recap.lost]]) {
     if (list.length === 0) continue;

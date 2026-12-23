@@ -2,8 +2,11 @@
 import { button, byId, element, openStorage, setValue } from "./chat-receipt/dom.js";
 import { formatNumber } from "./chat-receipt/format.js";
 import { countDay } from "./count-day.js";
+import { rupiah } from "./rupiah.js";
 import { applyAction, canClose, closeDay, createDay, isFromEarlierDay, listAnswers, reopenDay, setText } from "./day-state.js";
 import { createItemView } from "./item-view.js";
+import { showDayMoney, showMonth } from "./money-view.js";
+import { listMonths, monthText, sumMonth } from "./month.js";
 import { createQuestionView, questionSignature } from "./question-view.js";
 import { recapFile } from "./recap-image.js";
 import { buildRecap, longDate, recapFileName, recapText } from "./recap.js";
@@ -12,11 +15,11 @@ import { createSavedDay } from "./saved-day.js";
 const EXAMPLE = { stock: "risol 20 @5rb\nkopi 15 @3rb\nlemper 12 @4rb", sold: "risol 4, kopi 2\nlemper habis\ntambah risol 10" };
 const SHOP_KEY = "daily-stock-recap.shop";
 const QUESTIONS_AT_ONCE = 3;
-const FIELDS = { stock: "stockText", sold: "soldText" };
+const FIELDS = { stock: "stockText", sold: "soldText", spent: "spentText" };
 
 const storage = openStorage();
 const savedDay = createSavedDay(storage);
-const boxes = { stock: byId("stock"), sold: byId("sold") };
+const boxes = { stock: byId("stock"), sold: byId("sold"), spent: byId("spent") };
 const shop = byId("shop");
 const itemViews = new Map();
 let questionViews = new Map();
@@ -28,6 +31,8 @@ let isDamaged = false;
 let cleared = null; // what "Kosongkan" took away, to bring it back
 let areButtonsReached = false;
 let savedUrl = null;
+let isSpentOpen = false; // asked for, also while nothing is typed in it
+let pickedMonth = null; // null: the latest one
 
 function today() {
   const now = new Date();
@@ -47,29 +52,36 @@ function change(next) {
 
 function render() {
   const counted = countDay(day);
-  const hasNotes = day.stockText.trim() !== "" || day.soldText.trim() !== "";
+  const hasNotes = day.stockText.trim() !== "" || isDayStarted();
+  const hasMonth = renderMonth();
+  const hasSheets = hasNotes || hasMonth; // the month stays in sight when the notes are empty
   for (const [box, field] of Object.entries(FIELDS)) {
     if (boxes[box].value !== day[field]) boxes[box].value = day[field];
     boxes[box].rows = Math.min(10, Math.max(3, day[field].split("\n").length));
   }
-  byId("try-example").hidden = hasNotes || Boolean(day.previous);
-  byId("count").hidden = byId("recap").hidden = !hasNotes;
-  document.body.classList.toggle("has-notes", hasNotes);
+  byId("try-example").hidden = hasSheets || Boolean(day.previous);
+  byId("count").hidden = !hasNotes;
+  byId("recap").hidden = !hasSheets;
+  byId("spent-box").hidden = !isSpentOpen && day.spentText.trim() === "";
+  byId("open-spent").hidden = !byId("spent-box").hidden;
+  document.body.classList.toggle("has-notes", hasSheets);
   document.body.classList.toggle("is-example", isExample);
-  if (!hasNotes && !day.previous) document.body.classList.remove("is-started");
+  if (!hasSheets && !day.previous) document.body.classList.remove("is-started");
   byId("stock-hint").hidden = day.stockText.trim() !== "";
-  byId("recap-body").hidden = !hasSales();
+  byId("recap-body").hidden = !isDayStarted();
   renderBanner();
-  renderStorageNote(hasNotes);
+  renderStorageNote(hasNotes, hasSheets);
   renderStockSummary(counted);
   renderQuestions(counted.questions);
   renderItems(counted);
+  showDayMoney(counted);
   renderAnswers();
   renderRecap(counted);
   renderBar(counted);
 }
 
 const hasSales = () => day.soldText.trim() !== "";
+const isDayStarted = () => hasSales() || day.spentText.trim() !== "";
 
 // Whoever has seen what the page is for gets the room for the numbers. Never while typing: the box would jump.
 const makeRoom = () => document.body.classList.add("is-started");
@@ -82,7 +94,7 @@ function renderBanner() {
 }
 
 function describeBanner() {
-  if (cleared) return ["Semua catatan dikosongkan.", [["Batalkan", undoClear]]];
+  if (cleared) return [cleared.day.closings.length > 0 ? "Semua catatan dikosongkan, juga yang per bulan." : "Semua catatan dikosongkan.", [["Batalkan", undoClear]]];
   if (isFromEarlierDay(day, today())) {
     return [`Catatan ini dari ${longDate(day.date)}. Tutup dulu, supaya sisanya jadi stok awal hari ini?`,
       [["Ya, tutup", close], ["Masih hari yang sama", () => change(applyAction(day, { type: "same-day", today: today() }))]]];
@@ -92,7 +104,7 @@ function describeBanner() {
     const redone = day.isStockRedone ? " Stok awalnya dihitung ulang, jadi cek lagi kalau tadi kamu ubah sendiri." : "";
     const stock = day.stockText.trim() ? " Sisanya sudah jadi stok awal." : "";
     const choices = [["Kirim rekapnya", () => share(day.previous)], ["Batalkan", reopen]];
-    if (!hasSales()) return [`${nameDate(day.previous.date)} sudah ditutup.${stock}${redone}${isExample ? " Ini masih contoh." : ""}`, choices];
+    if (!isDayStarted()) return [`${nameDate(day.previous.date)} sudah ditutup.${stock}${redone}${isExample ? " Ini masih contoh." : ""}`, choices];
     if (redone) return [redone.trim(), []];
   }
   if (isExample) return ["Ini contoh, tidak disimpan.", [["Mulai catatanku", startOwn]]];
@@ -101,11 +113,11 @@ function describeBanner() {
 
 const nameDate = (date) => (date ? longDate(date) : "Hari sebelumnya");
 
-function renderStorageNote(hasNotes) {
+function renderStorageNote(hasNotes, hasSheets) {
   const note = byId("storage-note");
   if (isDamaged && !hasNotes) note.textContent = "Catatan yang tersimpan rusak dan tidak bisa dibuka. Isi stok awalnya lagi, ya.";
-  else if (!isSaved && hasNotes && !isExample) {
-    note.textContent = hasSales() || day.previous
+  else if (!isSaved && hasSheets && !isExample) {
+    note.textContent = hasNotes && (hasSales() || day.previous)
       ? "Di sini catatannya tidak bisa disimpan. Salin rekapnya sebelum halaman ini ditutup, lalu tempel di Stok awal besok."
       : "Di sini catatannya tidak bisa disimpan, jadi hilang kalau halaman ini ditutup.";
   } else note.textContent = "";
@@ -156,7 +168,7 @@ function goToLine({ box, line }) {
 }
 
 function renderItems(counted) {
-  const { items, unpriced, hasStock, hasPrices } = counted;
+  const { items, unpriced, hasStock, hasPrices, otherSales } = counted;
   const list = byId("items");
   const keys = new Set(items.map(({ key }) => key));
   for (const [key, view] of itemViews) {
@@ -173,8 +185,19 @@ function renderItems(counted) {
     view.update(item, { hasStock, hasPrices, unpricedUnits: unpriced.filter((other) => other.key === key).map(({ unit }) => unit) });
     if (list.children[i] !== view.node) list.insertBefore(view.node, list.children[i] ?? null);
   });
+  showOtherSales(list, otherSales);
   byId("count-title").textContent = hasStock ? "Sisa stok" : "Yang laku";
+  byId("count-title").hidden = list.hidden = items.length === 0 && otherSales === null;
   byId("no-stock").hidden = hasStock || items.length === 0;
+}
+
+// "jual 150rb", as the last line below the goods.
+function showOtherSales(list, otherSales) {
+  byId("other-sales")?.remove();
+  if (otherSales === null) return;
+  const { name, amount } = otherSales;
+  list.append(element("li", { id: "other-sales", className: "item is-money" },
+    element("div", { className: "item-line" }, element("span", { className: "name", textContent: name }), element("span", { className: "left", textContent: rupiah(amount) }))));
 }
 
 function renderAnswers() {
@@ -196,26 +219,62 @@ function renderRecap(counted) {
   byId("bubble").replaceChildren(...text.split(/(\*[^*\n]+\*)/).filter(Boolean)
     .map((part) => (/^\*[^*]+\*$/.test(part) ? element("b", { textContent: part.slice(1, -1) }) : part)));
   byId("problem").textContent = describeProblem(counted);
-  for (const id of ["send", "copy", "picture"]) byId(id).disabled = counted.items.length === 0;
+  for (const id of ["send", "copy", "picture"]) byId(id).disabled = isNothing(counted);
   const { isPossible, reason } = canClose(day, counted);
   byId("close-day").disabled = !isPossible;
-  byId("close-note").textContent = isPossible ? "Sisa stok jadi stok awal berikutnya, dan catatan laku mulai kosong lagi. Bisa dibatalkan."
+  byId("close-note").textContent = isPossible ? describeClosing(counted)
     : reason === "questions" ? "Jawab dulu yang ditanya di atas, supaya stok awal besok tidak salah." : "Tulis dulu yang laku hari ini.";
   say("");
 }
 
-function describeProblem({ questions, items, hasPrices, unpriced }) {
-  if (items.length === 0) return "Belum ada barangnya.";
+const isNothing = ({ items, otherSales, hasExpenses }) => items.length === 0 && otherSales === null && !hasExpenses;
+
+function describeClosing({ items, hasExpenses }) {
+  const emptied = hasExpenses ? "catatan laku dan uang keluar mulai kosong lagi" : "catatan laku mulai kosong lagi";
+  return `${items.length > 0 ? `Sisa stok jadi stok awal berikutnya, dan ${emptied}` : `Uangnya masuk ke hitungan bulan, dan ${emptied}`}. Bisa dibatalkan.`;
+}
+
+/** @returns {boolean} whether there is a month to look at */
+function renderMonth() {
+  const months = isExample ? [] : listMonths(day.closings).filter((month) => hasMoney(sumMonth(day.closings, month)));
+  const current = today().slice(0, 7);
+  const shown = months.includes(pickedMonth) ? pickedMonth : months[0];
+  byId("clear-all").textContent = day.closings.length > 0 && !isExample ? "Kosongkan semua catatan, juga yang per bulan" : "Kosongkan semua catatan";
+  showMonth(shown ? sumMonth(day.closings, shown) : null, {
+    isCurrent: shown === current, others: months.filter((month) => month !== shown), hasLostClosings: day.hasLostClosings,
+    onpick(month) {
+      pickedMonth = month;
+      byId("month-message").textContent = "";
+      renderMonth();
+      byId("month").scrollIntoView();
+    },
+  });
+  return shown !== undefined;
+}
+
+// Whoever never writes a price has nothing to see here.
+const hasMoney = ({ moneyIn, moneyOut }) => moneyIn > 0 || moneyOut > 0;
+
+function describeProblem(counted) {
+  const { questions, hasPrices, unpriced } = counted;
+  if (isNothing(counted) && questions.length === 0) return "Belum ada barangnya.";
   if (questions.length > 0) return `Belum lengkap: ${questions.length} hal masih ditanya di atas.`;
   if (hasPrices && unpriced.length > 0) return `Totalnya belum lengkap: ${unpriced[0].name}${unpriced.length > 1 ? ` dan ${unpriced.length - 1} lainnya` : ""} belum ada harganya.`;
   return "";
 }
 
-function renderBar({ questions, total, hasPrices, items } = countDay(day)) {
+function renderBar({ questions, total, hasPrices, items, hasExpenses, moneyLeft, moneyOut } = countDay(day)) {
   const isAsking = questions.length > 0;
   const sold = items.filter((item) => item.sold > 0).length;
-  byId("total-bar").hidden = areButtonsReached || (!isAsking && !hasSales());
+  byId("total-bar").hidden = areButtonsReached || (!isAsking && !isDayStarted());
   byId("total-bar").classList.toggle("has-questions", isAsking);
+  if (hasExpenses && !isAsking) {
+    byId("bar-label").textContent = moneyLeft === null ? "Uang keluar" : "Sisa uang hari ini";
+    byId("bar-total").textContent = rupiah(moneyLeft ?? moneyOut);
+    byId("bar-link").textContent = "Lihat rekap";
+    byId("bar-link").href = "#recap";
+    return;
+  }
   byId("bar-label").textContent = isAsking ? "Belum lengkap" : hasPrices ? "Laku hari ini" : "Laku";
   byId("bar-total").textContent = isAsking ? `${questions.length} ditanya` : hasPrices ? `Rp ${formatNumber(total)}` : `${sold} barang`;
   byId("bar-link").textContent = isAsking ? "Jawab" : "Lihat rekap";
@@ -232,11 +291,13 @@ function close() {
     adopt(latest);
     return;
   }
-  const next = closeDay(day, id);
+  const next = closeDay(day, id, today());
   if (next === day) { // still something to answer
     byId(countDay(day).questions.length > 0 ? "questions" : "count").scrollIntoView();
     return;
   }
+  pickedMonth = null;
+  isSpentOpen = false;
   change(next);
   makeRoom();
   byId("stock-box").open = next.stockText.trim() === "";
@@ -260,6 +321,7 @@ function clearAll() {
   day = createDay();
   isExample = false;
   isSaved = true;
+  isSpentOpen = false;
   shop.value = "";
   savedDay.clear();
   saveShop();
@@ -278,9 +340,13 @@ function undoClear() {
 }
 
 function startOwn() {
-  clearAll();
-  cleared = null;
+  isExample = false;
+  day = savedDay.load().day ?? createDay(); // the example was never kept, so whatever is there is their own
+  shop.value = "";
+  saveShop();
+  byId("stock-box").open = true;
   render();
+  window.scrollTo(0, 0);
   boxes.stock.focus();
 }
 
@@ -306,8 +372,17 @@ function say(text) {
   if (!text) byId("saved").hidden = true;
 }
 
-async function share(which) {
-  const text = recapText(recapOf(which));
+const share = (which) => shareText(recapText(recapOf(which)), (result) => {
+  say(result);
+  if (which !== day) byId("banner-text").textContent = result; // the button was in the banner, far from the message
+});
+
+function shareMonth() {
+  const month = sumMonth(day.closings, [pickedMonth, ...listMonths(day.closings)].find((other) => other && hasMoney(sumMonth(day.closings, other))));
+  return shareText(monthText(month, { shop: shop.value, hasLostClosings: day.hasLostClosings }), (result) => { byId("month-message").textContent = result; });
+}
+
+async function shareText(text, onresult) {
   if (navigator.share) {
     try {
       await navigator.share({ text });
@@ -316,11 +391,10 @@ async function share(which) {
       if (error.name === "AbortError") return;
     }
   }
-  await copy(which);
+  await copy(text, onresult);
 }
 
-async function copy(which) {
-  const text = recapText(recapOf(which));
+async function copy(text, onresult) {
   const done = "Teks disalin. Tinggal tempel di WhatsApp.";
   let isCopied = true;
   try {
@@ -328,9 +402,7 @@ async function copy(which) {
   } catch {
     isCopied = copyOldWay(text);
   }
-  const result = isCopied ? done : "Teksnya belum bisa disalin di sini. Tekan lama teks rekapnya, lalu salin.";
-  say(result);
-  if (which !== day) byId("banner-text").textContent = result; // the button was in the banner, far from the message
+  onresult(isCopied ? done : "Teksnya belum bisa disalin di sini. Tekan lama teks rekapnya, lalu salin.");
 }
 
 function copyOldWay(text) {
@@ -368,6 +440,7 @@ for (const [box, area] of Object.entries(boxes)) {
   area.addEventListener("input", () => {
     cleared = null;
     isDamaged = false;
+    if (isLeftBehind()) return;
     // Whoever writes a stock without any line of the example has started their own notes.
     if (isExample && box === "stock" && area.value.trim() && !EXAMPLE.stock.split("\n").some((line) => area.value.includes(line.split(" ")[0]))) isExample = false;
     change(setText(day, box, area.value, today()));
@@ -383,7 +456,13 @@ byId("try-example").addEventListener("click", () => {
 byId("close-day").addEventListener("click", close);
 byId("clear-all").addEventListener("click", clearAll);
 byId("send").addEventListener("click", () => share(day));
-byId("copy").addEventListener("click", () => copy(day));
+byId("copy").addEventListener("click", () => copy(recapText(recapOf(day)), say));
+byId("send-month").addEventListener("click", shareMonth);
+byId("open-spent").addEventListener("click", () => {
+  isSpentOpen = true;
+  render();
+  boxes.spent.focus();
+});
 byId("picture").addEventListener("click", () => sendPicture().catch(() => say("Gambarnya belum bisa dibuat di sini. Coba Salin teks, ya.")));
 shop.addEventListener("input", () => {
   saveShop();
@@ -396,6 +475,14 @@ new IntersectionObserver(([entry]) => {
   areButtonsReached = entry.isIntersecting;
   renderBar();
 }, { rootMargin: "1000000px 0px 0px" }).observe(byId("actions"));
+
+// Another tab closed this day and this one missed it: typing here would take that back, with its record.
+function isLeftBehind() {
+  const { day: latest } = isExample || !isSaved ? { day: null } : savedDay.load();
+  if (!latest || latest.id <= day.id) return false;
+  adopt(latest);
+  return true;
+}
 
 // Another tab changed the notes, or the phone brings back an old page: go on with the latest.
 function reload() {
@@ -410,7 +497,9 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted) reload();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") render(); // it may be tomorrow by now
+  if (document.visibilityState !== "visible") return;
+  if (isSaved) reload();
+  render(); // it may be tomorrow by now
 });
 
 start();

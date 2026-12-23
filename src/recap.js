@@ -45,7 +45,7 @@ function describeMoney({ hasExpenses, expenses, moneyOut, moneyLeft, isComplete 
   if (!hasExpenses) return null;
   return {
     lines: expenses.map(({ name, amount }) => ({ name: name || "tanpa keterangan", amount: formatNumber(amount) })), out: rupiah(moneyOut),
-    left: moneyLeft === null ? null : rupiah(moneyLeft), leftLabel: isComplete ? "Sisa uang hari ini" : "Sisa uang, baru terhitung", isShort: moneyLeft !== null && moneyLeft < 0,
+    left: moneyLeft === null ? null : rupiah(moneyLeft), leftLabel: isComplete ? "Sisa uang hari ini" : "Sisa uang, baru terhitung",
   };
 }
 

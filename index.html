@@ -48,9 +48,18 @@
         </details>
 
         <div class="box">
-          <label for="sold" class="box-title">Laku hari ini</label>
+          <div class="box-head">
+            <label for="sold" class="box-title">Laku hari ini</label>
+            <button type="button" id="open-spent" class="remove">+ Uang keluar</button>
+          </div>
           <textarea id="sold" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="sold-hint" placeholder="risol 4, kopi 2"></textarea>
           <p id="sold-hint" class="hint">Bisa juga <b>tambah risol 10</b>, <b>risol rusak 2</b>, <b>risol habis</b>, atau <b>risol sisa 8</b>.</p>
+        </div>
+
+        <div id="spent-box" class="box" hidden>
+          <label for="spent" class="box-title">Uang keluar</label>
+          <textarea id="spent" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="spent-hint" placeholder="beli bahan 60rb, gas 22rb"></textarea>
+          <p id="spent-hint" class="hint">Belanja, listrik, parkir, dan lainnya. Stoknya tidak ikut berubah.</p>
         </div>
 
         <button type="button" id="try-example" class="button wide">Coba contoh</button>
@@ -70,6 +79,12 @@
         <h2 id="count-title">Sisa stok</h2>
         <p id="no-stock" class="note" hidden>Stok awalnya belum diisi, jadi sisanya belum bisa dihitung.</p>
         <ul id="items" class="items"></ul>
+
+        <div id="money" class="day-money" hidden>
+          <h2>Uang hari ini</h2>
+          <dl id="money-lines" class="sums"></dl>
+          <p id="money-note" class="note"></p>
+        </div>
 
         <details id="answers" class="answers" hidden>
           <summary>Yang sudah kamu jawab (<span id="answer-count">0</span>)</summary>
@@ -104,6 +119,19 @@
             <button type="button" id="close-day" class="button wide">Tutup hari</button>
           </div>
         </div>
+        <section id="month" class="month" aria-labelledby="month-title" hidden>
+          <h2 id="month-title"></h2>
+          <p id="month-name" class="month-name"></p>
+          <dl id="month-lines" class="sums"></dl>
+          <p id="month-note" class="month-note"></p>
+          <details id="month-days">
+            <summary>Lihat per hari</summary>
+            <ul id="day-list" class="days"></ul>
+          </details>
+          <button type="button" id="send-month" class="button wide">Kirim rekap bulan</button>
+          <p id="month-message" class="message" role="status"></p>
+          <div id="month-choices" class="choices"></div>
+        </section>
         <button type="button" id="clear-all" class="remove">Kosongkan semua catatan</button>
         <p class="privacy">Catatan ini tidak dikirim ke mana pun.</p>
       </div>

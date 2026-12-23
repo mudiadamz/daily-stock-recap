@@ -15,7 +15,7 @@ test("every way to write an amount, on one line or several", () => {
     ["sewa 1,5jt", 1_500_000], ["bensin goceng", 5_000], ["bensin ceban", 10_000], ["gas dua puluh ribu", 20_000], ["22rb gas", 22_000],
     ["bayar listrik rp50.000,-", 50_000], ["gas -22rb", 22_000], ["gas - 22rb", 22_000], ["gas (22rb)", 22_000], ["es batu 18k", 18_000],
     ["gas 3 kg = 22rb", 22_000], ["bayar listrik 50 ribu tadi pagi", 50_000], ["aqua 600ml 24rb", 24_000], ["buat bayar listrik 50rb", 50_000],
-    ["bensin 20rb buat antar", 20_000], ["beli sabun dan sapu 30rb", 30_000], ["telur 2 kg total 56rb", 56_000], ["gas 1 22rb", 22_000],
+    ["bensin 20rb buat antar", 20_000], ["beli bahan buat tiga hari 60rb", 60_000], ["beli bahan 60rb buat 3 hari", 60_000], ["beli sabun dan sapu 30rb", 30_000], ["telur 2 kg total 56rb", 56_000], ["gas 1 22rb", 22_000],
   ]) {
     const day = spent(text);
     assert.deepEqual([outOf(day).map(([, value]) => value), questionsOf(day)], [[amount], []], text);
