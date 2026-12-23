@@ -27,10 +27,10 @@ Started 2026-12-23. Not published. The plan below shows how far it is.
 ## Plan
 
 - [x] (a) The five checks and this plan
-- [ ] (b) The rules, test-first
-  - [ ] Failing tests: reading notes, similar names, counting a day, closing and undoing, storage, recap text
-  - [ ] The code until they pass
-  - [ ] Many made-up but realistic notes; every wrong reading becomes a test
+- [x] (b) The rules, test-first
+  - [x] Failing tests: reading notes, similar names, counting a day, closing and undoing, storage, recap text
+  - [x] The code until they pass
+  - [x] Many made-up but realistic notes; every wrong reading becomes a test
 - [ ] (c) The page, and a check in headless Chrome at 360 and 320 px: the example, a full day, the next day, reload, no sideways scroll, no console error
 - [ ] (d) README in Indonesian with a picture
 - [ ] (e) Status, what is left, hardest decision, mistakes

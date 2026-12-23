@@ -3,7 +3,7 @@
 import { COUNT_UNITS } from "./chat-receipt/order-words.js";
 import { NOT_YET, PHRASES } from "./stock-words.js";
 
-const KIND_LETTERS = { stock: "s", sold: "t", added: "p", lost: "r", left: "l", empty: "h", emptyCount: "j", unsure: "v", zero: "z", paid: "k" };
+const KIND_LETTERS = { stock: "s", sold: "t", added: "p", lost: "r", left: "l", empty: "h", emptyCount: "j", unsure: "v", zero: "z", said: "k" };
 const LETTER_KINDS = new Map(Object.entries(KIND_LETTERS).map(([kind, letter]) => [letter, kind]));
 const STAND_IN = /qz(?:m[a-z][bcdfghjk]+|n[bcdfghjk]+)/g;
 

@@ -126,11 +126,12 @@ export function closeDay(day, id) {
 }
 
 // The price in the stock's own unit is written in the stock itself, so it can be seen and changed there.
+// "@500" could also be short for 500.000, so that one is remembered too.
 function rememberPrices(day, items) {
   const prices = { ...day.knowledge.prices };
   for (const item of items) {
     for (const [unit, price] of item.prices) prices[priceKey(item.key, unit)] = price;
-    if (item.isTracked && item.left !== null) delete prices[priceKey(item.key, item.unit)];
+    if (item.isTracked && item.left !== null && !(item.price < 1_000)) delete prices[priceKey(item.key, item.unit)];
   }
   return prices;
 }

@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { countDay } from "../src/count-day.js";
+import { closeDay, setText } from "../src/day-state.js";
 import { dayWith, leftOf, questionsOf, soldOf, tap } from "./helpers.js";
 
 test("one line without a quantity is one question, not two", () => {
@@ -93,4 +94,57 @@ test("a name with a dash, a dot or a plus does not break it", () => {
     assert.doesNotThrow(() => countDay(dayWith(`${name}: 20\n${name} 20`, `${name} 4`)), name);
   }
   assert.deepEqual(leftOf(dayWith("so-klin 20", "so-klin 4")), { "so-klin": 16 });
+});
+
+// ---- Found with generated days, where the right answer is known (see generated-days.test.js) ----
+
+test("'tambah risol 10, kopi 2, teh 1' on one line: did the others come in too? One question for all of them", () => {
+  const day = dayWith("risol 20, kopi 15, teh 9", "tambah risol 10, kopi 2, teh 1");
+  assert.equal(questionsOf(day).length, 1);
+  assert.deepEqual(leftOf(tap(day, /laku/i)), { risol: 30, kopi: 13, teh: 8 });
+  assert.deepEqual(leftOf(tap(day, /masuk/i)), { risol: 30, kopi: 17, teh: 10 });
+});
+
+test("'sisa risol 3, kopi 5': five are left, or five were sold?", () => {
+  const day = dayWith("risol 20, kopi 15", "sisa risol 3, kopi 5");
+  assert.equal(questionsOf(day).length, 1);
+  assert.deepEqual(leftOf(tap(day, /sisa/i)), { risol: 3, kopi: 5 });
+  assert.deepEqual(leftOf(tap(day, /laku/i)), { risol: 3, kopi: 10 });
+});
+
+test("'36 paket hemat' is 36 times 'paket hemat', in any order", () => {
+  assert.deepEqual(leftOf(dayWith("36 paket hemat, 14 paket a", "paket hemat 6\n2 paket a")), { "paket hemat": 30, "paket a": 12 });
+});
+
+test("'lemper ada 10' is ten lemper, not 'lemper ada'", () => {
+  assert.deepEqual(leftOf(dayWith("lemper ada 10\nkopi ready 5", "lemper 6\ntambah lemper 16")), { lemper: 20, kopi: 5 });
+});
+
+test("a new item that looks like one in the stock is asked, another one is not", () => {
+  const day = dayWith("risol mayo 20", "tambah mayo 10");
+  assert.equal(questionsOf(day).length, 1);
+  assert.deepEqual(leftOf(tap(day, /risol mayo/)), { "risol mayo": 30 });
+  assert.deepEqual(leftOf(tap(day, /baru/i)), { "risol mayo": 20, mayo: 10 });
+  assert.deepEqual(questionsOf(dayWith("risol 20", "tambah donat 10")), []);
+});
+
+test("a price that is exactly the known price times the quantity is not multiplied again", () => {
+  const day = dayWith("jus 21 @3rb", "jus 7x 21.000");
+  assert.equal(questionsOf(day).length, 1);
+  assert.equal(countDay(tap(day, /untuk semuanya/)).total, 21_000);
+  assert.deepEqual(questionsOf(dayWith("jus 21 @3rb", "jus 7 @2500")), []);
+});
+
+test("'harga' in the opening stock is the price of one", () => {
+  const day = dayWith("bubur ayam 27 harga 25.000\nsayur sop = 38 harga 1rb\nkopi 9 harga: 3rb", "bubur ayam 1\nsayur sop 1\nkopi 1");
+  assert.deepEqual([questionsOf(day), countDay(day).total], [[], 29_000]);
+});
+
+test("'@500' is asked once for all of them, and not again tomorrow", () => {
+  let day = dayWith("permen 50 @500\nkerupuk 30 @ 500", "permen 4\nkerupuk 2");
+  assert.equal(questionsOf(day).length, 1);
+  day = tap(day, /^500$/);
+  assert.deepEqual([questionsOf(day), countDay(day).total], [[], 3_000]);
+  const next = setText(closeDay(day, day.id), "sold", "permen 1", "2026-12-24");
+  assert.deepEqual([questionsOf(next), countDay(next).total], [[], 500]);
 });

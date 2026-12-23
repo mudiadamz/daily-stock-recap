@@ -13,7 +13,7 @@ export const PHRASES = [
   ["stock", "stok awal|stock awal|stok pagi|persediaan awal|persediaan|stok|stock"],
   ["sold", "laku terjual|yang laku|yg laku|laku|terjual|kejual|penjualan|jualan|jual|sold|keluar"],
   ["unsure", "beli|belanja|retur|return"], // bought by the shop or from the shop? brought back by whom?
-  ["paid", "sudah bayar|udah bayar|sdh bayar|lunas|cash|tunai|qris|transfer|tf"], // sold is sold; what is not paid yet is asked
+  ["said", "sudah bayar|udah bayar|sdh bayar|lunas|cash|tunai|qris|transfer|tf|ada|ready|redi|jumlahnya"], // changes nothing
 ];
 
 // "belum habis" is not sold out.
@@ -37,3 +37,6 @@ export const DATES = new RegExp(
 
 // "total laku 26rb", "omzet 26rb": the total of the day, to compare with.
 export const DAY_TOTAL = /(^|[^\p{L}])(?:(?:total|jumlah)\s+(?:laku|terjual|penjualan|jualan|uang|omzet|omset|pendapatan|hari ini)(?:\s+hari ini)?|omzet|omset|pendapatan)(?=\s*[:=]?\s*(?:rp|\d))/giu;
+
+// "risol 20 harga 5rb" in the opening stock is the price of one.
+export const PRICE_OF_ONE = /(\d[^,;\n]*?)\s*(?:harganya|harga|hrg|hrga)\s*[:=]?\s*(?=(?:rp|\d))/giu;

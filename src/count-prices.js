@@ -41,15 +41,18 @@ export function countPrices(items, context) {
 const soldInNotes = (item) => item.of("sold").reduce((total, { count }) => total + (count ?? 0), 0);
 
 function readStockPrices(item, context) {
-  item.prices = new Map();
-  for (const entry of item.of("stock")) {
-    const price = readPriceOfOne(entry, item, context);
-    if (price !== null && !item.prices.has(entry.unit)) item.prices.set(entry.unit, price);
-  }
+  const remembered = new Map();
   for (const [key, value] of Object.entries(context.knowledge.prices)) {
     const unit = key.slice(item.key.length + 1);
-    if (key === priceKey(item.key, unit) && !item.prices.has(unit)) item.prices.set(unit, value);
+    if (key === priceKey(item.key, unit)) remembered.set(unit, value);
   }
+  item.prices = remembered; // to compare with
+  const written = new Map();
+  for (const entry of item.of("stock")) {
+    const price = readPriceOfOne(settlePrice(entry, item, context), item, context);
+    if (price !== null && !written.has(entry.unit)) written.set(entry.unit, price);
+  }
+  item.prices = new Map([...remembered, ...written]); // what the notes say wins
 }
 
 function readPriceOfOne(entry, item, context) {
@@ -58,9 +61,11 @@ function readPriceOfOne(entry, item, context) {
   return basis === "each" ? entry.price : entry.qty > 0 ? Math.round(entry.price / entry.qty) : null;
 }
 
-function readSale(item, entry, context) {
+function readSale(item, written, context) {
+  const entry = settlePrice(written, item, context);
   const sale = { qty: entry.qty, unit: entry.unit, parts: entry.parts, line: entry.line, box: entry.box, price: null, amount: null, isDerived: false, isAsked: false };
-  if (entry.price === null && !entry.question) return sale;
+  if (entry.question) return { ...sale, isAsked: true };
+  if (entry.price === null) return sale;
   const basis = readBasis(entry, item, context);
   if (basis === null) return { ...sale, isAsked: true };
   if (basis === "total") return { ...sale, amount: entry.price };
@@ -80,17 +85,21 @@ function priceFor(item, unit) {
 
 // "each", "total", or null when there is no price or it had to be asked.
 function readBasis(entry, item, context) {
-  const { price, qty, question, basis, basisIsClear, box, source } = entry;
-  if (question) {
-    askAboutPrice(entry, context);
-    return null;
-  }
+  const { kind, price, qty, basis, basisIsClear } = entry;
   if (price === null) return null;
-  if (basisIsClear || qty === 1 || qty === 0) return basis === "total" ? "total" : "each";
   const known = priceFor(item, entry.unit);
+  if (qty === 1 || qty === 0 || (basisIsClear && basis === "total")) return basis === "total" ? "total" : "each";
+  // "7x 21.000" when one costs 3.000: that is the sum, although it is written as a price.
+  if (basisIsClear && (kind !== "sold" || known === null || price !== Math.round(known * qty))) return "each";
+  if (basisIsClear) return askAboutBasis(entry, known, context);
   if (known !== null && price === known) return "each";
   if (known !== null && price === Math.round(known * qty)) return "total";
   if (price / qty < LEAST_FOR_ONE) return "each";
+  return askAboutBasis(entry, known, context);
+}
+
+function askAboutBasis(entry, known, context) {
+  const { price, qty, box, source } = entry;
   // One answer for all prices in a note: people write them in one way. A price that does not fit the known one is asked alone.
   const key = known === null ? `basis|${box}` : `basis|${entry.key}`;
   if (Object.hasOwn(context.answers, key)) {
@@ -111,12 +120,24 @@ function readBasis(entry, item, context) {
   return null;
 }
 
-function askAboutPrice(entry, { questions }) {
-  if (questions.some(({ id }) => id === `${entry.key}|price`)) return;
-  const patch = (value) => ({ type: "patch", key: entry.key, patch: { price: value, question: null }, note: `“${entry.source}”: ${formatNumber(value)}` });
-  questions.push({
-    id: `${entry.key}|price`, text: `“${entry.source}”: “${entry.question.text}” itu berapa?`,
-    options: entry.question.options.map((value) => ({ label: formatNumber(value), action: patch(value) })),
-    field: { label: "Harganya", kind: "price", toAction: patch },
-  });
+// "@500" and "@cepek". What it means once, it means everywhere in these notes. A price known from before decides.
+function settlePrice(entry, item, context) {
+  const { question } = entry;
+  if (!question) return entry;
+  const key = `price|${question.text.toLowerCase()}`;
+  const known = priceFor(item, entry.unit);
+  if (question.options.includes(known)) return { ...entry, price: known, question: null };
+  if (Object.hasOwn(context.answers, key)) {
+    context.usedAnswers.add(key);
+    return { ...entry, price: context.answers[key].value, question: null };
+  }
+  if (!context.questions.some(({ id }) => id === key)) {
+    const answer = (value) => ({ type: "answer", key, value, note: `“${question.text}”: ${formatNumber(value)}` });
+    context.questions.push({
+      id: key, text: `“${entry.source}”: “${question.text}” itu berapa?`,
+      options: question.options.map((value) => ({ label: formatNumber(value), action: answer(value) })),
+      field: { label: "Harganya", kind: "price", toAction: answer },
+    });
+  }
+  return entry;
 }

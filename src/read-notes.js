@@ -8,7 +8,7 @@ import { cleanLine, isFiller, normalize, tokenize } from "./chat-receipt/order-t
 import { COUNT_UNITS, DAY_WORDS } from "./chat-receipt/order-words.js";
 import { nameKey } from "./similar-names.js";
 import { createNamePattern, createStandIns } from "./stand-ins.js";
-import { DATES, DAY_TOTAL, HEADING_WORDS, NOT_SOLD, TITLE_WORDS } from "./stock-words.js";
+import { DATES, DAY_TOTAL, HEADING_WORDS, NOT_SOLD, PRICE_OF_ONE, TITLE_WORDS } from "./stock-words.js";
 import { unitKey } from "./units.js";
 
 const LIST_NUMBER = /^(\d{1,3})\s*[.)](?:\s*(?=\p{L})|\s+(?=\d))/u;
@@ -17,14 +17,16 @@ const UNITS = [...COUNT_UNITS].join("|");
 const COUNT = "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{1,6}(?:[.,]\\d{1,2})?)(?![.,]?\\d)";
 // "surya 12: 5", "gas 3 kg: 8 @22rb": what is in front of the mark is the name.
 const NAME_THEN_COUNT = new RegExp(
-  `(^[-–—•·*>\\s]*|[,;]\\s*)([^,;:=]*\\p{L}[^,;:=]*?)\\s*([:=])\\s*(?=(${COUNT})(\\s*(?:${UNITS})(?!\\p{L}))?(?:\\s*$|\\s*[,;@]|\\s+x\\s|\\s+\\d))`, "giu",
+  `(^[-–—•·*>\\s]*|[,;]\\s*)([^,;:=]*\\p{L}[^,;:=]*?)\\s*([:=])\\s*(?=(${COUNT})(\\s*(?:${UNITS})(?!\\p{L}))?(?:\\s*$|\\s*[,;@]|\\s+(?:x|rp\\.?|harga|hrg|total)\\s|\\s+\\d|\\s+rp\\d))`, "giu",
 );
 const SUM = new RegExp(`(^|[^\\d.,/+-])(\\d{1,4}(?:\\s*\\+\\s*\\d{1,4})+)(?=\\s*(?:(?:${UNITS})(?!\\p{L})\\s*)?(?:$|[,;@)]))`, "giu");
 const ZERO = new RegExp(`(^|[\\s:=])0(?=\\s*(?:(?:${UNITS})(?!\\p{L}))?\\s*(?:$|[\\s;)@]|,(?!\\d)))`, "giu");
 const ONLY_COUNT = new RegExp(`^(?:${COUNT})\\s*(?:${UNITS})?$`, "iu");
+const PACKAGE = /\d\s*(?:paket|pkt)\s+\p{L}/iu; // "36 paket hemat"
 const ALL = /(?:^|[^\p{L}])(?:semua|semuanya)(?![\p{L}])/iu;
 const AND = /\s*[&,+]\s*|\s+(?:dan|sama)\s+/iu;
-const SPECIFIC = new Set(["added", "lost", "stock"]); // said about one item, these may or may not hold for the next
+const SPECIFIC = new Set(["added", "lost", "left", "stock"]); // said about one item, these may or may not hold for the next
+const SILENT = new Set(["zero", "said"]); // these say nothing about what happened
 
 /**
  * @param {string} text the note
@@ -98,7 +100,7 @@ function readLine({ text, line }, context, nextText = "") {
     return;
   }
   const standIns = createStandIns();
-  const safe = hide(text, standIns, context.pattern);
+  const safe = hide(context.box === "stock" ? text.replace(PRICE_OF_ONE, "$1 @") : text, standIns, context.pattern);
   const colon = safe.indexOf(":");
   const [heading, rest] = colon < 0 ? [safe, ""] : [safe.slice(0, colon), safe.slice(colon + 1).trim()];
   // "Minuman:" with nothing behind it is a category.
@@ -120,7 +122,10 @@ function readLine({ text, line }, context, nextText = "") {
     context.afterInline = kind && kind !== defaultKind(context) && kind !== "empty" ? kind : null;
     return;
   }
-  readPieces(safe, { ...context, line, standIns, lineKind: leadingKind(safe, standIns) });
+  // "tambah risol 10, kopi 5": the next one came in as well, or was it sold? In the stock both mean the same.
+  const kind = leadingKind(safe, standIns);
+  const isOnlyFirst = context.box === "sold" && ["added", "lost", "left"].includes(kind);
+  readPieces(safe, { ...context, line, standIns, lineKind: isOnlyFirst ? null : kind });
 }
 
 // Nothing left of it.
@@ -163,16 +168,16 @@ function readHeading(safe, standIns, isCategory) {
   const isTitle = TITLE_WORDS.has(words[0]) || isCategory;
   const isOnlyFiller = words.every((word) => HEADING_WORDS.has(word) || DAY_WORDS.has(word) || isFiller({ type: "word", text: word }));
   if (!isTitle && !(isOnlyFiller && (kinds.length > 0 || withoutDate !== safe))) return null;
-  const [kind, ...others] = [...new Set(kinds)].filter((other) => !["unsure", "zero"].includes(other));
-  if (kinds.includes("unsure") && !kind) return null; // "beli" alone
+  const [kind, ...others] = [...new Set(kinds)].filter((other) => other !== "unsure" && !SILENT.has(other));
+  if (!kind && kinds.length > 0 && !isTitle) return null; // "beli" or "lunas" alone
   return { kind: others.length === 0 ? kind ?? null : null };
 }
 
-// "tambah risol 10, kopi 5": said first, it holds for the whole line.
+// "stok risol 16, kopi 13": said first, it holds for the whole line.
 function leadingKind(safe, standIns) {
   const [first] = safe.replace(/^[-–—•·*>\s]+/, "").split(/\s/);
   const { kinds, rest } = standIns.takeMarkers(first);
-  return rest === "" && kinds.length === 1 && !["empty", "emptyCount", "zero"].includes(kinds[0]) ? kinds[0] : null;
+  return rest === "" && kinds.length === 1 && !["empty", "emptyCount"].includes(kinds[0]) && !SILENT.has(kinds[0]) ? kinds[0] : null;
 }
 
 function readPieces(safe, context) {
@@ -190,7 +195,7 @@ function readPieces(safe, context) {
 
   pieces.forEach(({ item, kinds, rest }, i) => {
     const isZero = kinds.includes("zero");
-    const said = [...new Set(kinds.filter((kind) => kind !== "zero" && kind !== "paid"))];
+    const said = [...new Set(kinds.filter((kind) => !SILENT.has(kind)))];
     const isAboutPrevious = !/\p{L}/u.test(rest);
     const source = restore(item.source);
     if (isAboutPrevious && (!previous || order.unread.length > 0 || said.length === 0)) {
@@ -199,14 +204,18 @@ function readPieces(safe, context) {
     }
     const name = isAboutPrevious ? previous.name : withoutTime(trimFiller(standIns.restore(rest), kinds.length > 0), context.known);
     const next = pieces[i + 1];
-    const isStockBefore = said.length === 0 && !context.lineKind && next && !/\p{L}/u.test(next.rest) && next.kinds.includes("sold");
-    const { kind, hint } = isStockBefore ? { kind: "stock" } : pickKind(said, { ...context, trailing });
+    const nextIsAboutIt = said.length === 0 && !context.lineKind && next && !/\p{L}/u.test(next.rest) ? next.kinds : [];
+    // "risol 20 laku 4" starts with the stock, "risol 4 sisa 16" with what was sold.
+    const { kind, hint = null } = nextIsAboutIt.includes("sold") ? { kind: "stock" }
+      : pickKind(said, { ...context, trailing: nextIsAboutIt.includes("left") ? null : trailing });
+    const isPackage = unitKey(item.unit) === "paket" && PACKAGE.test(item.source);
     const base = {
-      box, line, name, hint: hint ?? null, unit: unitKey(item.unit) || (isAboutPrevious ? previous.unit : ""),
+      box, line, name: isPackage ? `paket ${name}` : name, hint,
+      unit: isPackage ? "" : unitKey(item.unit) || (isAboutPrevious ? previous.unit : ""),
       price: item.price, basis: item.basis, basisIsClear: item.basisIsClear, question: item.question,
       either: null, readings: [], parts: null, source,
     };
-    const add = (fields) => notes.entries.push({ ...base, ...fields, key: uniqueKey(`${source}|${name}|${fields.kind}`) });
+    const add = (fields) => notes.entries.push({ ...base, ...fields, key: uniqueKey(`${source}|${base.name}|${fields.kind}`) });
     if (kind === "empty") {
       const names = name.split(AND);
       const isList = names.length > 1 && !context.known.has(nameKey(name)) && names.every((part) => context.known.has(nameKey(part)));
@@ -222,9 +231,9 @@ function readPieces(safe, context) {
       add({ kind, parts: index >= 0 ? sums[index].parts : null, ...readCount(item, name) });
     }
     if (!isAboutPrevious) {
-      previous = { name, unit: base.unit };
+      previous = base;
       const isBehind = said.length > 0 && !context.lineKind;
-      trailing = isBehind && SPECIFIC.has(kind) && kind !== defaultKind(context) ? kind : null;
+      trailing = isBehind && SPECIFIC.has(kind) && kind !== defaultKind(context) ? kind : hint;
     }
   });
 

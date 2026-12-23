@@ -42,7 +42,7 @@ test("words that say what happened win over the box they are in", () => {
     ["tambah risol 10", ["added", "risol", 10]],
     ["risol tambah 10", ["added", "risol", 10]],
     ["risol masuk 10", ["added", "risol", 10]],
-    ["restock risol 10, kopi 5", ["added", "risol", 10], ["added", "kopi", 5]],
+    ["restock: risol 10, kopi 5", ["added", "risol", 10], ["added", "kopi", 5]],
     ["barang masuk risol 10", ["added", "risol", 10]],
     ["bikin lagi risol 10", ["added", "risol", 10]],
     ["risol rusak 2", ["lost", "risol", 2]],
@@ -50,7 +50,8 @@ test("words that say what happened win over the box they are in", () => {
     ["dimakan sendiri 2 risol", ["lost", "risol", 2]],
     ["gratis 1 kopi", ["lost", "kopi", 1]],
     ["risol sisa 16", ["left", "risol", 16]],
-    ["sisa risol 16, kopi 13", ["left", "risol", 16], ["left", "kopi", 13]],
+    ["sisa: risol 16, kopi 13", ["left", "risol", 16], ["left", "kopi", 13]],
+    ["risol 4 sisa 16, kopi 2 sisa 13", ["sold", "risol", 4], ["left", "risol", 16], ["sold", "kopi", 2], ["left", "kopi", 13]],
     ["risol tinggal 3", ["left", "risol", 3]],
     ["stok risol 20", ["stock", "risol", 20]],
   ]);
@@ -115,8 +116,13 @@ test("when it can be sold or bought, the kind stays open", () => {
     assert.deepEqual(sold(text).entries.map(({ kind, qty }) => [kind, qty]), [[null, 10]], text);
   }
   same(stock, [["risol +10", ["added", "risol", 10]], ["beli risol 10", ["added", "risol", 10]]]);
-  // "masuk" was only said about the first one
-  assert.deepEqual(short(sold("risol masuk 10, kopi 5")), [["added", "risol", 10], [null, "kopi", 5]]);
+  // "masuk" and "sisa" were only said about the first one
+  for (const text of ["risol sisa 16, kopi 5", "sisa risol 16, kopi 5"]) {
+    assert.deepEqual(short(sold(text)), [["left", "risol", 16], [null, "kopi", 5]], text);
+  }
+  for (const text of ["risol masuk 10, kopi 5", "tambah risol 10, kopi 5"]) {
+    assert.deepEqual(short(sold(text)), [["added", "risol", 10], [null, "kopi", 5]], text);
+  }
   assert.deepEqual(short(sold("tambah: risol 10\nkopi 2")), [["added", "risol", 10], [null, "kopi", 2]]);
 });
 

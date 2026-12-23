@@ -42,6 +42,7 @@ export function countDay(day) {
     item.isTracked = hasStock && !knowledge.untracked.includes(item.key);
     item.isInStock = item.of("stock", "added").length > 0;
     convertUnits(item, context);
+    if (hasStock && item.isInStock && item.of("stock").length === 0) askAboutNew(item, items, context);
     if (!hasStock || !item.isTracked) countSold(item);
     else if (!item.isInStock) askAboutUnknown(item, items, context);
     else countLeft(item, context);
@@ -84,7 +85,9 @@ function settleEntries({ entries, unread, stated }, context) {
   });
   const all = [...read, ...settled].sort((a, b) => a.line - b.line);
   for (const entry of all) {
-    const question = askAboutEntry(entry);
+    const others = entry.kind === null && entry.hint ? all.filter((other) => other.kind === null && other.hint === entry.hint) : [entry];
+    if (others[0] !== entry) continue; // asked together with the first one
+    const question = askAboutEntry(entry, others);
     if (question) context.questions.push(question);
   }
   return { entries: all, stated };
@@ -111,15 +114,18 @@ function askAboutUnread(entry) {
   };
 }
 
-function askAboutEntry(entry) {
-  const { kind, name, qty, unit, price, either, source } = entry;
+function askAboutEntry(entry, others) {
+  const { kind, name, qty, price, either, source } = entry;
   if (kind === null) {
-    const what = `${quote(source)}: ${name} ${qty === null ? "" : amount(qty, unit)}`.trim();
-    const option = (label, value, note) => ({ label, action: patchWith(entry, { kind: value }, note) });
+    const list = others.map((other) => (other.qty === null ? other.name : amount(other.qty, other.unit, other.name)));
+    const what = `${quote(source)}: ${list.slice(0, 3).join(", ")}${list.length > 3 ? ` dan ${list.length - 3} lainnya` : ""}`;
+    const option = (label, value, note) => ({ label, action: { ...patchWith(entry, { kind: value }, note), keys: others.map(({ key }) => key) } });
     return {
-      id: `${entry.key}|kind`, text: `${what} ini laku, atau masuk ke stok?`, field: null,
+      id: `${entry.key}|kind`, text: `${what} ini laku, atau ${entry.hint === "left" ? "sisanya" : "masuk ke stok"}?`, field: null,
       options: [option("Laku", "sold", "laku"), option("Masuk, tambah stok", "added", "masuk stok"), option("Rusak atau tidak dijual", "lost", "tidak dijual"),
-        ...(entry.hint === "stock" ? [option("Stok awal", "stock", "stok awal")] : []), ignore(entry)],
+        ...(entry.hint === "stock" ? [option("Stok awal", "stock", "stok awal")] : []),
+        ...(entry.hint === "left" ? [option("Sisa", "left", "sisa")] : [])]
+        .filter(({ label }) => entry.hint !== "left" || /^(?:Laku|Sisa)$/.test(label)),
     };
   }
   if (either !== null) {
@@ -277,6 +283,20 @@ function askAboutUnknown(item, items, { questions }) {
       label: `Stok awal ${item.name}`, kind: "quantity",
       toAction: (qty) => ({ type: "append", box: "stock", text: writeLine({ kind: "stock", name: item.name, qty, unit: item.unit }) }),
     },
+  });
+}
+
+// "tambah mayo 10", and the stock has "risol mayo".
+function askAboutNew(item, items, context) {
+  const key = `new|${item.key}`;
+  const names = items.filter((other) => other.of("stock").length > 0 && !isMaybeSame(other.key, item.key)).map(({ name }) => name);
+  const similar = findSimilar(item.name, names);
+  if (similar.length === 0 || useAnswer(key, context)) return;
+  item.isOpen = true;
+  context.questions.push({
+    id: key, text: `${quote(item.of("added")[0].source)}: ${item.name} belum ada di stok awal.`, field: null,
+    options: [...similar.map((name) => ({ label: `Itu “${name}”`, action: { type: "same", from: item.key, to: nameKey(name) } })),
+      { label: "Barang baru", action: { type: "answer", key, value: true, note: `${item.name}: barang baru` } }],
   });
 }
 
