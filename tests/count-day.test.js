@@ -184,11 +184,13 @@ test("an unclear price is asked", () => {
 
 test("other units: a dozen is known, a carton is asked once", () => {
   assert.deepEqual(leftOf(dayWith("donat 30", "donat 1 lusin")), { donat: 18 });
+  // "indomie 5" next to "60 bungkus" is five bungkus; how many fit in a carton only the person knows.
   const day = dayWith("indomie 60 bungkus @3500", "indomie 5\ntambah indomie 1 dus");
-  assert.equal(questionsOf(day).length, 2); // is "5" 5 bungkus, and how many in a carton
-  const same = tap(day, /sama/i);
-  assert.match(questionsOf(same)[0], /1 dus/);
-  assert.deepEqual([leftOf(same), leftOf(tap(same, /40/))], [{ indomie: null }, { indomie: 95 }]);
+  assert.equal(questionsOf(day).length, 1);
+  assert.match(questionsOf(day)[0], /1 dus/);
+  assert.deepEqual([leftOf(day), leftOf(tap(day, /40/))], [{ indomie: null }, { indomie: 95 }]);
+  assert.equal(questionsOf(dayWith("kopi 15", "kopi 2 gelas")).length, 1);
+  assert.equal(questionsOf(dayWith("telur 3 kg", "telur 2")).length, 1); // two eggs, or two kilos?
   const carton = dayWith("aqua 2 dus", "aqua 5 botol");
   assert.deepEqual(leftOf(tap(carton, /24/)), { aqua: 43 });
 });

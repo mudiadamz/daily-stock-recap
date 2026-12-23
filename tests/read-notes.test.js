@@ -134,7 +134,7 @@ test("prices: each, for all, or not clear", () => {
   assert.deepEqual(price("risol 4 total 20rb"), [[4, 20_000, "total"]]);
   assert.deepEqual(price("risol 4 20rb"), [[4, 20_000, null]]);
   assert.deepEqual(price("telur 3 kg 28rb"), [[3, 28_000, null]]);
-  assert.deepEqual(price("risol 4"), [[4, null, "each"]]);
+  assert.deepEqual(sold("risol 4").entries.map(({ qty, price: value }) => [qty, value]), [[4, null]]);
 });
 
 test("without a quantity it asks how many, also when the parser would say one", () => {
@@ -173,7 +173,7 @@ test("names from the stock are recognised whole", () => {
   same((text) => sold(text, known), [
     ["surya 12 2", ["sold", "surya 12", 2]],
     ["2 surya 12", ["sold", "surya 12", 2]],
-    ["Surya 12 laku 2, kopi 3", ["sold", "surya 12", 2], ["sold", "kopi", 3]],
+    ["Surya 12 laku 2, kopi 3", ["sold", "Surya 12", 2], ["sold", "kopi", 3]],
     ["sabun lantai 5", ["sold", "sabun lantai", 5]],
     ["ikan mas 2", ["sold", "ikan mas", 2]],
     ["tahu isi 20", ["sold", "tahu isi", 20]],

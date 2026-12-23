@@ -1,0 +1,296 @@
+// Read a stock note: which item, how many, and what happened to it. Text in, plain data out.
+//
+// The reading of names, numbers and prices is done by the parser of chat-receipt. Here only
+// the words of a stock note are added. Nothing with a number is dropped or guessed: what is
+// not certain stays open (kind, qty or basis is null) or goes to `unread`, for a person to settle.
+import { parseOrder } from "./chat-receipt/parse-order.js";
+import { cleanLine, isFiller, normalize, tokenize } from "./chat-receipt/order-tokens.js";
+import { COUNT_UNITS, DAY_WORDS } from "./chat-receipt/order-words.js";
+import { nameKey } from "./similar-names.js";
+import { createNamePattern, createStandIns } from "./stand-ins.js";
+import { DATES, HEADING_WORDS, TITLE_WORDS } from "./stock-words.js";
+import { unitKey } from "./units.js";
+
+const LIST_NUMBER = /^(\d{1,3})\s*[.)](?:\s*(?=\p{L})|\s+(?=\d))/u;
+const LOOKS_COPIED = /^\[?\d{1,4}[/.:-]\d/; // "[23/12 20.15] Sari: "
+const UNITS = [...COUNT_UNITS].join("|");
+const COUNT = "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{1,6}(?:[.,]\\d{1,2})?)(?![.,]?\\d)";
+// "surya 12: 5", "gas 3 kg: 8 @22rb": what is in front of the mark is the name.
+const NAME_THEN_COUNT = new RegExp(
+  `(^[-–—•·*>\\s]*|[,;]\\s*)([^,;:=]*\\p{L}[^,;:=]*?)\\s*([:=])\\s*(?=(${COUNT})(\\s*(?:${UNITS})(?!\\p{L}))?(?:\\s*$|\\s*[,;@]|\\s+x\\s|\\s+\\d))`, "giu",
+);
+const SUM = new RegExp(`(^|[^\\d.,/+-])(\\d{1,4}(?:\\s*\\+\\s*\\d{1,4})+)(?=\\s*(?:(?:${UNITS})(?!\\p{L})\\s*)?(?:$|[,;@)]))`, "giu");
+const ZERO = new RegExp(`(^|[\\s:=])0(?=\\s*(?:(?:${UNITS})(?!\\p{L}))?\\s*(?:$|[\\s;)@]|,(?!\\d)))`, "giu");
+const SPECIFIC = new Set(["added", "lost", "stock"]); // said about one item, these may or may not hold for the next
+
+/**
+ * @param {string} text the note
+ * @param {{box: "stock"|"sold", known?: string[]}} options box: what a line means when it does not say; known: names in the stock
+ * @returns {{entries: object[], unread: object[], stated: {value: number, line: number, isOfLine: boolean}[]}}
+ *   entry: { key, box, line, kind: "stock"|"sold"|"added"|"lost"|"left"|null, hint, name, unit, qty: number|null, price, basis,
+ *     basisIsClear, question, either: number|null, readings, parts, source }
+ */
+export function readNotes(text, { box, known = [] }) {
+  const notes = { entries: [], unread: [], stated: [] };
+  const context = { box, pattern: createNamePattern(known), section: null, afterInline: null, notes, uniqueKey: countKeys(box) };
+  const lines = readLines(String(text ?? ""));
+  for (let i = 0; i < lines.length; i++) {
+    const next = lines[i + 1];
+    if (next && isPair(lines[i], next)) {
+      readLine({ ...lines[i], text: `${lines[i].text}\n${next.text}` }, context);
+      i++;
+    } else {
+      readLine(lines[i], context);
+    }
+  }
+  return box === "stock" ? asOpeningStock(notes) : notes;
+}
+
+const countKeys = (box) => {
+  const seen = new Map();
+  return (text) => {
+    const count = (seen.get(text) ?? 0) + 1;
+    seen.set(text, count);
+    return `${box}|${count}|${text}`;
+  };
+};
+
+// Lines without the sender and the list number in front; empty ones stay, they end a block.
+function readLines(text) {
+  let expected = 1;
+  return text.split(/\r\n|[\n\r\u2028\u2029]/).map((raw, line) => {
+    let clean = cleanLine(raw).replace(/\(belum ada harga\)/gi, "").trim();
+    const [sender] = LOOKS_COPIED.test(clean) ? parseOrder(clean).senders : [];
+    if (sender) clean = clean.slice(clean.indexOf(`${sender}:`) + sender.length + 1).trim();
+    const numbered = LIST_NUMBER.exec(clean);
+    if (numbered && (Number(numbered[1]) === 1 || Number(numbered[1]) === expected)) {
+      expected = Number(numbered[1]) + 1;
+      clean = clean.slice(numbered[0].length);
+    }
+    return { text: clean, line };
+  });
+}
+
+// "Risol mayo" on one line and "2 x 5.000" on the next.
+function isPair({ text }, next) {
+  if (!text || /\d/.test(text) || !/^\d/.test(next.text)) return false;
+  const { items, unread } = parseOrder(`${text}\n${next.text}`);
+  return items.length === 1 && unread.length === 0 && items[0].source.includes("\n");
+}
+
+function readLine({ text, line }, context) {
+  if (!text) {
+    context.afterInline = null;
+    return;
+  }
+  const standIns = createStandIns();
+  const safe = hide(text, standIns, context.pattern);
+  const colon = safe.indexOf(":");
+  const [heading, rest] = colon < 0 ? [safe, ""] : [safe.slice(0, colon), safe.slice(colon + 1).trim()];
+  const title = readHeading(heading, standIns);
+  if (title) {
+    if (!rest) {
+      if (title.kind) Object.assign(context, { section: title.kind, afterInline: null });
+      return;
+    }
+    // "Tambah: risol 10", and a line "kopi 2" below it: did that come in too?
+    const kind = title.kind ?? null;
+    readPieces(rest, { ...context, line, standIns, lineKind: kind });
+    context.afterInline = kind && kind !== defaultKind(context) && kind !== "empty" ? kind : null;
+    return;
+  }
+  readPieces(safe, { ...context, line, standIns, lineKind: leadingKind(safe, standIns) });
+}
+
+const defaultKind = ({ section, box }) => section ?? box;
+
+// Swap everything the parser does not know for words it leaves alone.
+function hide(text, standIns, pattern) {
+  let safe = standIns.hideNames(text, pattern);
+  safe = standIns.hideMarkers(safe);
+  safe = safe.replace(NAME_THEN_COUNT, (whole, before, left, mark, count, unit) => {
+    const { kinds, rest } = standIns.takeMarkers(left);
+    if (!/\p{L}/u.test(rest) || !left.trim().endsWith(rest)) return whole;
+    // "risol 4 = 20.000" and "risol 4: 20.000" are sums, not names.
+    if (/\d/.test(rest) && (mark === "=" || (!unit && Number(count.replace(/\.(?=\d{3})/g, "").replace(",", ".")) >= 1_000))) return whole;
+    if (kinds.length === 0 && !/\d/.test(rest) && isReadWell(rest)) return `${before}${left} `;
+    return `${before}${left.trim().slice(0, -rest.length)}${standIns.hideName(rest)} `;
+  });
+  // "risol +10" and "+10 risol": ten more came in, or ten more were sold.
+  safe = safe.replace(/^\+\s*(?=[\d\p{L}])/u, () => `${standIns.hideMarker("unsure", "+")} `)
+    .replace(/^([^\d,;+]*\p{L}\s*)\+\s*(?=\d)/u, (_, before) => `${before.trimEnd()} ${standIns.hideMarker("unsure", "+")} `);
+  return safe.replace(ZERO, (_, before) => before + standIns.hideMarker("zero", "0", " 1"));
+}
+
+const isReadWell = (name) => {
+  const { items, unread } = parseOrder(`${name} 2`);
+  return unread.length === 0 && items.length === 1 && items[0].qty === 2 && nameKey(items[0].name) === nameKey(name);
+};
+
+// "Laku hari ini", "Stok awal 23 Des", "Rekap Warung Sari": { kind }, or null when it is no heading.
+function readHeading(safe, standIns) {
+  const withoutDate = safe.replace(DATES, " ");
+  const { kinds, rest } = standIns.takeMarkers(withoutDate);
+  if (/\d/.test(kinds.includes("empty") || kinds.includes("zero") ? rest.replace(/\b1\b/, "") : rest)) return null;
+  const words = rest.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean);
+  const isTitle = TITLE_WORDS.has(words[0]);
+  const isOnlyFiller = words.every((word) => HEADING_WORDS.has(word) || DAY_WORDS.has(word) || isFiller({ type: "word", text: word }));
+  if (!isTitle && !(isOnlyFiller && (kinds.length > 0 || withoutDate !== safe))) return null;
+  const [kind, ...others] = [...new Set(kinds)].filter((other) => !["unsure", "zero"].includes(other));
+  if (kinds.includes("unsure") && !kind) return null; // "beli" alone
+  return { kind: others.length === 0 ? kind ?? null : null };
+}
+
+// "tambah risol 10, kopi 5": said first, it holds for the whole line.
+function leadingKind(safe, standIns) {
+  const [first] = safe.replace(/^[-–—•·*>\s]+/, "").split(/\s/);
+  const { kinds, rest } = standIns.takeMarkers(first);
+  return rest === "" && kinds.length === 1 && !["empty", "emptyCount", "zero"].includes(kinds[0]) ? kinds[0] : null;
+}
+
+function readPieces(safe, context) {
+  const { standIns, line, notes, box, uniqueKey } = context;
+  const { text, sums } = addUp(safe);
+  const order = parseOrder(text);
+  const restore = (source) => {
+    let original = source;
+    for (const { sum, written } of sums) original = original.replace(new RegExp(`(^|\\D)${sum}(?!\\d)`), (_, before) => before + written);
+    return standIns.restore(original);
+  };
+  const pieces = order.items.map((item) => ({ item, ...standIns.takeMarkers(item.name) }));
+  let previous = null; // the item that "sisa 16" is about in "risol laku 4, sisa 16"
+  let trailing = null; // what was said behind an earlier item on this line
+
+  pieces.forEach(({ item, kinds, rest }, i) => {
+    const isZero = kinds.includes("zero");
+    const said = [...new Set(kinds.filter((kind) => kind !== "zero"))];
+    const isAboutPrevious = !/\p{L}/u.test(rest);
+    const source = restore(item.source);
+    if (isAboutPrevious && (!previous || order.unread.length > 0)) {
+      addUnread(source, "number", null, context);
+      return;
+    }
+    const name = isAboutPrevious ? previous.name : trimFiller(standIns.restore(rest), kinds.length > 0);
+    const next = pieces[i + 1];
+    const isStockBefore = said.length === 0 && !context.lineKind && next && !/\p{L}/u.test(next.rest) && next.kinds.includes("sold");
+    const { kind, hint } = isStockBefore ? { kind: "stock" } : pickKind(said, { ...context, trailing });
+    const base = {
+      box, line, name, hint: hint ?? null, unit: unitKey(item.unit) || (isAboutPrevious ? previous.unit : ""),
+      price: item.price, basis: item.basis, basisIsClear: item.basisIsClear, question: item.question,
+      either: null, readings: [], parts: null, source,
+    };
+    const add = (fields) => notes.entries.push({ ...base, ...fields, key: uniqueKey(`${source}|${name}|${fields.kind}`) });
+    if (kind === "empty") {
+      add({ kind: "left", qty: 0, price: null, question: null });
+    } else if (kind === "emptyCount") { // "habis 20"
+      add({ kind: "sold", qty: item.qty });
+      add({ kind: "left", qty: 0, price: null, question: null });
+    } else if (isZero) {
+      add({ kind, qty: 0, basisIsClear: item.basisIsClear || item.price !== null });
+    } else {
+      const index = sums.findIndex(({ sum, isUsed }) => !isUsed && sum === item.qty);
+      if (index >= 0) sums[index].isUsed = true;
+      add({ kind, parts: index >= 0 ? sums[index].parts : null, ...readCount(item, name) });
+    }
+    if (!isAboutPrevious) {
+      previous = { name, unit: base.unit };
+      const isBehind = said.length > 0 && !context.lineKind;
+      trailing = isBehind && SPECIFIC.has(kind) && kind !== defaultKind(context) ? kind : null;
+    }
+  });
+
+  for (const { text: piece, reason } of order.unread) {
+    const { kinds, rest } = standIns.takeMarkers(piece);
+    const kind = pickKind(kinds, { ...context, trailing: null }).kind;
+    if (reason === "no_number" && kind === "empty") { // "Habis: risol, kopi"
+      for (const name of rest.split(/\s*[,;]\s*/).map((part) => standIns.restore(part)).filter(Boolean)) {
+        notes.entries.push({
+          box, line, kind: "left", hint: null, name, unit: "", qty: 0, price: null, basis: "each", basisIsClear: true, question: null,
+          either: null, readings: [], parts: null, source: restore(piece), key: uniqueKey(`${restore(piece)}|${name}|left`),
+        });
+      }
+      continue;
+    }
+    addUnread(restore(piece), reason, reason === "no_number" ? trimFiller(standIns.restore(rest), true) : null, { ...context, kind });
+  }
+  for (const fee of ["shipping", "discount", "deposit"]) if (order[fee]) addUnread(restore(order[fee].source), "number", null, context);
+  for (const value of order.statedTotals) notes.stated.push({ value, line, isOfLine: pieces.length > 0 });
+}
+
+function addUnread(source, reason, name, { notes, uniqueKey, line, box, kind = null }) {
+  // "surya 12 5": two bare numbers, the first one may belong to the name. "sabun lantai 5": a word from addresses.
+  const match = /^([^\d,;]*\p{L}[^\d,;]*\s\d{1,4})\s+(\d{1,4})$/u.exec(source) ?? /^(\p{L}[^\d,;:]*)\s(\d{1,3})$/u.exec(source);
+  const readings = match ? [{ name: match[1], qty: Number(match[2]) }] : [];
+  notes.unread.push({ key: uniqueKey(`unread|${source}`), box, line, kind: ["empty", "unsure"].includes(kind) ? null : kind, name, source, reason, readings });
+}
+
+// What happened, from the words next to the item, the line, the heading above it or the box.
+function pickKind(said, context) {
+  const { lineKind, trailing, afterInline, box } = context;
+  const strong = said.length > 1 ? said.filter((kind) => kind !== "stock") : said;
+  if (strong.length === 1 && strong[0] !== "unsure") return { kind: strong[0] };
+  // "beli 10" in the opening stock can only have come in.
+  if (strong.length > 0) return { kind: box === "stock" && defaultKind(context) === "stock" ? "added" : null };
+  if (lineKind === "unsure") return { kind: box === "stock" ? "added" : null };
+  if (lineKind) return { kind: lineKind };
+  if (trailing) return { kind: null, hint: trailing };
+  if (afterInline && !context.section) return { kind: null, hint: afterInline };
+  return { kind: defaultKind(context) };
+}
+
+// The quantity, or what is open about it. The order parser reads "risol 5rb" as one risol;
+// in a stock note nobody said how many.
+function readCount(item, name) {
+  const tokens = tokenize(normalize(item.source));
+  const numbers = tokens.filter((token) => token.type === "number");
+  const big = numbers.filter((token) => !token.unit && token.value >= 1_000);
+  const small = numbers.filter((token) => !big.includes(token));
+  if (big.length === 1 && small.length === 1 && small[0].value >= 100 && !small[0].unit && !tokens.some((token) => token.type === "price")) {
+    const [a, b] = [big[0].value, small[0].value]; // "permen 1000 500"
+    return { qty: null, price: null, readings: [{ name, qty: a, price: b }, { name, qty: b, price: a }] };
+  }
+  if (small.length > 0 || item.qty !== 1) return { qty: item.qty };
+  if (big.length === 1 && item.price === big[0].value) return { qty: null, price: null, either: big[0].value }; // "permen 1200"
+  // "tahu isi 20": twenty of them, or is "isi 20" its name?
+  const match = /^(.*\p{L})\s+(\d{1,4})$/u.exec(name);
+  return { qty: null, readings: match ? [{ name: match[1], qty: Number(match[2]) }] : [] };
+}
+
+// "risol 4+2" is six, and the row can still show both.
+function addUp(text) {
+  const sums = [];
+  const added = text.replace(SUM, (_, before, written) => {
+    const parts = written.split("+").map(Number);
+    const sum = parts.reduce((total, part) => total + part, 0);
+    sums.push({ sum, parts, written, isUsed: false });
+    return before + sum;
+  });
+  return { text: added, sums };
+}
+
+// "risol yang [laku] 4": the parser saw "yang" in the middle of the name. "ikan mas" keeps its last word.
+function trimFiller(name, hadMarker) {
+  if (!hadMarker) return name;
+  const words = name.split(" ");
+  const isLoose = (word) => word !== undefined && isFiller({ type: "word", text: word });
+  while (words.length > 1 && isLoose(words[0])) words.shift();
+  while (words.length > 1 && isLoose(words.at(-1)) && !/^ikan mas$/i.test(words.slice(-2).join(" "))) words.pop();
+  return words.join(" ");
+}
+
+// In the opening stock "sisa 16" is what there is now. What was written above it for the same item
+// (yesterday's recap, pasted whole) is already in that number.
+function asOpeningStock({ entries, unread, stated }) {
+  const lastLeft = entries.findLastIndex((entry) => entry.kind === "left");
+  if (lastLeft < 0) return { entries, unread, stated };
+  const isOver = (entry, i) => {
+    if (["sold", "lost"].includes(entry.kind) && i < lastLeft) return true;
+    return entries.some((other, j) => j > i && other.kind === "left" && nameKey(other.name) === nameKey(entry.name));
+  };
+  const isRecap = entries.some((entry, i) => entry.kind === "sold" && i < lastLeft);
+  return {
+    entries: entries.filter((entry, i) => !isOver(entry, i)).map((entry) => (entry.kind === "left" ? { ...entry, kind: "stock" } : entry)),
+    unread: isRecap ? unread.filter((entry) => !["sold", "lost", "added"].includes(entry.kind)) : unread,
+    stated: isRecap ? [] : stated,
+  };
+}
