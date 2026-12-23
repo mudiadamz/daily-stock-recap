@@ -2,7 +2,11 @@
 
 ## Status
 
-Started 2026-12-23. Not published. The plan below shows how far it is.
+v0.1.0, 2026-12-23. The page works. Not published: no GitHub, no Vercel, no live link.
+
+Tested with Node 22.24 (113 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
+
+HTML, CSS and scripts together are 195 KB, 61 KB when compressed.
 
 ## The five checks (written before any code)
 
@@ -24,19 +28,47 @@ Started 2026-12-23. Not published. The plan below shows how far it is.
 
 **The twist**: no product form, no catalogue, no account. Two notes, the way people already write them, and tomorrow the first one is already filled in. When the shelf does not agree ("sisa 8"), it says so and asks what happened to the difference.
 
-## Plan
+## Done
 
-- [x] (a) The five checks and this plan
-- [x] (b) The rules, test-first
-  - [x] Failing tests: reading notes, similar names, counting a day, closing and undoing, storage, recap text
-  - [x] The code until they pass
-  - [x] Many made-up but realistic notes; every wrong reading becomes a test
-- [ ] (c) The page, and a check in headless Chrome at 360 and 320 px: the example, a full day, the next day, reload, no sideways scroll, no console error
-- [ ] (d) README in Indonesian with a picture
-- [ ] (e) Status, what is left, hardest decision, mistakes
+- Two notes, "Stok awal" and "Laku hari ini". Everything is counted while typing: what is left, how it came to that, what it earned.
+- Read as people write it: "laku", "tambah", "rusak", "habis", "semua habis", "sisa 8", headings, several items on one line, kilos and litres, prices like "5rb".
+- Whatever is not certain is asked, at most three questions at a time, and can be taken back. Until then the recap itself says that it is not complete.
+- "Sisa 8" that does not agree with the count asks what happened to the difference: sold too, broken or lost, or the count is right.
+- "Tutup hari" makes what is left the opening stock, with its prices. A second tap changes nothing, and it can be undone.
+- The recap as WhatsApp text and as a picture, both from the same data. The text can be pasted back as opening stock.
+- Sales without any stock already give a total and a recap.
+- 113 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
+
+## Left
+
+- Real phones: the share sheet, the keyboard, and saving a picture inside the browsers of other apps were only simulated.
+- Nobody who runs a warung has tried it. "Clear in ten seconds" is judged from screenshots.
+- Publishing: a repository, a link, a preview picture for shared links (`og:image`), and the link in the README.
+- Only the day before is kept, for undoing and sending again. There is no history, and no total for a week.
+- Money that is not a sale ("bayar listrik 50rb", "utang Bu Sri 20rb") is shown as not read. It is never counted.
+- Cost and profit are not there, only what was sold.
+- Two tabs share one day: the last change wins.
+- With 40 items a key press takes about 0.1 s in Chrome slowed down six times. Fine for a warung, slow for a shop with hundreds of items.
+- The browser check is in `.work/`, which is not in the repository.
 
 ## How it is put together
 
 - `src/chat-receipt/` holds modules copied unchanged from the chat-receipt project at commit `40b1501` (v0.1.1): the chat parser (`parse-order`, `order-item`, `order-tokens`, `order-words`, `two-lines`, `number-words`, `amounts`) and `format`, `wrap-text`, `dom`. To update them, copy them again; nothing in them is edited here.
 - There is no second parser. A thin layer swaps the words of a stock note ("laku", "tambah", "sisa", "habis") and the names already in the stock for stand-in words, lets the copied parser read the line, and puts them back.
 - The two notes are the only truth. Answers to questions are kept beside them, never written over what the person typed.
+
+## Hardest decision
+
+What to do with "tambah risol 10, kopi 2, teh 1". It can mean that all three came in, or that only the risol did and the others were sold. Both are normal ways to write, and the wrong one puts a wrong number into tomorrow's opening stock, where nobody sees it any more. Guessing the usual reading would have made the page quieter. It asks instead, one question for the whole line. The same rule decides everything else: a question is allowed, a wrong number without a question never is. "Tutup hari" stays off until nothing is open.
+
+On the page: what may disappear. The headline, the privacy sentence and the hints pushed the one number people come for below the first screen. Now they give way after the example, after a reload and after closing, but never while typing, because the box would jump away under the finger. The privacy sentence moved next to "Kosongkan semua catatan".
+
+## The mistakes
+
+- All 78 tests were green and notes were still read wrong. "Semua habis" was ignored without a word, "risol 10 pagi" became another item, and "belum laku kopi 3" had to be learned. Trying realistic notes found them; they are tests now, in `tests/found-by-trying.test.js`.
+- Days made up by a program found what trying by hand did not: one line with several items was counted wrong without asking, and "jus 7x 21.000" was multiplied again.
+- The first browser check looked like a broken page: buttons never appeared, 30 seconds each. The page was fine. The small test server refused connections when many pages loaded at once.
+- What is left was not on the first screen after "Coba contoh", only the money, while the headline promises both. No test could see that, a screenshot did.
+- "surya 12 2 x 30.000" in the recap: the count could not be told from the name. Now "surya 12: 2 x 30.000".
+- Every key press counted the whole day twice. It took 187 ms with 40 items on a slowed browser, now about half.
+- While removing answers to make a question shorter, "Ubah tulisannya" also went where it was the only way out: a typing mistake like "rsiol 3". It is back when nothing alike is in the stock, and two swapped letters are now recognised.
