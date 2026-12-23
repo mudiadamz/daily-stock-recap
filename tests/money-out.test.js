@@ -60,6 +60,7 @@ test("an amount that can be read in two ways is asked", () => {
     const [{ undo }] = listAnswers(answered);
     assert.equal(questionsOf(applyAction(answered, undo)).length, 1, text);
   }
+  assert.equal(questionsOf(spent("beli bahan total 5rb + 5.000 plastik")).length, 1); // a plastik is also a unit
   assert.equal(questionsOf(spent("gas 10-20rb")).length, 1);
   assert.equal(questionsOf(spent("gas 1.500rb")).length, 1);
 });
@@ -150,6 +151,16 @@ test("several at once with one tap, also below a heading", () => {
   assert.deepEqual([back.soldText.split(/[\n,]\s*/).sort(), back.spentText], [day.soldText.split(/[\n,]\s*/).sort(), ""]);
   const listed = tap(dayWith("risol 20", "risol 4\n\nUang keluar:\ntelur 28rb\nplastik 5rb"), /semuanya \(2\)/);
   assert.deepEqual([outOf(listed), leftOf(listed), questionsOf(listed)], [[["telur", 28_000], ["plastik", 5_000]], { risol: 16 }, []]);
+});
+
+test("in a numbered or decorated line it stays where it is, counted once, and undo takes it back", () => {
+  for (const sold of ["1. risol 4\n2. beli gas 22rb\n3. kopi 2", "risol 4\nbeli *gas* 22rb\nkopi 2"]) {
+    const day = dayWith("risol 20, kopi 9", sold);
+    const moved = tap(day, /^Pindah ke/);
+    assert.deepEqual([leftOf(moved), outOf(moved), questionsOf(moved), listAnswers(moved).length], [{ risol: 16, kopi: 7 }, [["beli gas", 22_000]], [], 1], sold);
+    const back = applyAction(moved, listAnswers(moved)[0].undo);
+    assert.deepEqual([back.soldText, back.spentText, back.answers, questionsOf(back).length], [sold, "", {}, 1], sold);
+  }
 });
 
 test("it can also be a sale, or nothing", () => {

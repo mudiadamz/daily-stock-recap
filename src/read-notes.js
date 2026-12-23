@@ -4,15 +4,15 @@
 // the words of a stock note are added. Nothing with a number is dropped or guessed: what is
 // not certain stays open (kind, qty or basis is null) or goes to `unread`, for a person to settle.
 import { parseOrder } from "./chat-receipt/parse-order.js";
-import { cleanLine, isFiller, normalize, tokenize } from "./chat-receipt/order-tokens.js";
+import { isFiller, normalize, tokenize } from "./chat-receipt/order-tokens.js";
 import { COUNT_UNITS, DAY_WORDS } from "./chat-receipt/order-words.js";
+import { readLines } from "./note-lines.js";
+import { createMoneyReader } from "./read-money.js";
 import { nameKey } from "./similar-names.js";
 import { createNamePattern, createStandIns } from "./stand-ins.js";
 import { DATES, DAY_TOTAL, HEADING_WORDS, NOT_SOLD, PRICE_OF_ONE, TITLE_WORDS } from "./stock-words.js";
 import { unitKey } from "./units.js";
 
-const LIST_NUMBER = /^(\d{1,3})\s*[.)](?:\s*(?=\p{L})|\s+(?=\d))/u;
-const LOOKS_COPIED = /^\[?\d{1,4}[/.:-]\d/; // "[23/12 20.15] Sari: "
 const UNITS = [...COUNT_UNITS].join("|");
 const COUNT = "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{1,6}(?:[.,]\\d{1,2})?)(?![.,]?\\d)";
 // "surya 12: 5", "gas 3 kg: 8 @22rb": what is in front of the mark is the name.
@@ -31,17 +31,25 @@ const SILENT = new Set(["zero", "said"]); // these say nothing about what happen
 /**
  * @param {string} text the note
  * @param {{box: "stock"|"sold", known?: string[]}} options box: what a line means when it does not say; known: names in the stock
- * @returns {{entries: object[], unread: object[], stated: {value: number, line: number, isOfLine: boolean}[]}}
+ * @returns {{entries: object[], unread: object[], stated: {value: number, line: number, isOfLine: boolean}[], outgoing: object[], sales: object[]}}
+ *   outgoing: money that went out, written between the items; sales: "jual 150rb", without saying of what
  *   entry: { key, box, line, kind: "stock"|"sold"|"added"|"lost"|"left"|null, hint, name, unit, qty: number|null, price, basis,
- *     basisIsClear, question, either: number|null, readings, parts, source }
+ *     basisIsClear, question, either: number|null, readings, parts, source, isKnown }
  */
 export function readNotes(text, { box, known = [] }) {
-  const notes = { entries: [], unread: [], stated: [] };
+  const notes = { entries: [], unread: [], stated: [], outgoing: [], sales: [] };
   const context = {
     box, pattern: createNamePattern(known), known: new Set(known.map(nameKey)), section: null, afterInline: null, notes, uniqueKey: countKeys(box),
   };
-  const lines = readLines(String(text ?? ""));
+  const money = createMoneyReader({ box, known: context.known, namePattern: context.pattern, uniqueKey: countKeys(`${box}-money`) });
+  Object.assign(notes, money.found);
+  const lines = readLines(String(text ?? "")).map(({ text: content, line }) => {
+    if (isStockTitle(content)) money.endTitle();
+    const rest = money.takeFrom({ text: content, line });
+    return { text: rest?.text ?? "", line, hasGap: Boolean(rest?.hasGap), isTaken: rest === null };
+  });
   for (let i = 0; i < lines.length; i++) {
+    if (lines[i].isTaken) continue; // no empty line: it ends no block
     const next = lines[i + 1];
     if (next && isPair(lines[i], next)) {
       readLine({ ...lines[i], text: `${lines[i].text}\n${next.text}` }, context);
@@ -56,7 +64,14 @@ export function readNotes(text, { box, known = [] }) {
   return box === "stock" ? asOpeningStock(notes) : notes;
 }
 
-const countKeys = (box) => {
+// "Laku:", "Stok awal": what is below it is about goods again.
+const isStockTitle = (text) => {
+  if (!text || /\d/.test(text)) return false;
+  const standIns = createStandIns();
+  return !/(?:uang|duit)/i.test(text) && readHeading(standIns.hideMarkers(text), standIns, false) !== null;
+};
+
+export const countKeys = (box) => {
   const seen = new Map();
   return (text) => {
     const count = (seen.get(text) ?? 0) + 1;
@@ -64,22 +79,6 @@ const countKeys = (box) => {
     return `${box}|${count}|${text}`;
   };
 };
-
-// Lines without the sender and the list number in front; empty ones stay, they end a block.
-function readLines(text) {
-  let expected = 1;
-  return text.split(/\r\n|[\n\r\u2028\u2029]/).map((raw, line) => {
-    let clean = cleanLine(raw).replace(/\(belum ada harga\)/gi, "").trim();
-    const [sender] = LOOKS_COPIED.test(clean) ? parseOrder(clean).senders : [];
-    if (sender) clean = clean.slice(clean.indexOf(`${sender}:`) + sender.length + 1).trim();
-    const numbered = LIST_NUMBER.exec(clean);
-    if (numbered && (Number(numbered[1]) === 1 || Number(numbered[1]) === expected)) {
-      expected = Number(numbered[1]) + 1;
-      clean = clean.slice(numbered[0].length);
-    }
-    return { text: clean, line };
-  });
-}
 
 // "Risol mayo" on one line and "2 x 5.000" on the next.
 function isPair({ text }, next) {
@@ -94,7 +93,7 @@ function isNameAlone(text) {
   return !readHeading(standIns.hideMarkers(text), standIns, false) && parseOrder(text).unread.length === 1;
 }
 
-function readLine({ text, line }, context, nextText = "") {
+function readLine({ text, line, hasGap }, context, nextText = "") {
   if (!text) {
     context.afterInline = null;
     return;
@@ -118,14 +117,14 @@ function readLine({ text, line }, context, nextText = "") {
     }
     // "Tambah: risol 10", and a line "kopi 2" below it: did that come in too?
     const kind = title.kind ?? null;
-    readPieces(rest, { ...context, line, standIns, lineKind: kind });
+    readPieces(rest, { ...context, line, hasGap, standIns, lineKind: kind });
     context.afterInline = kind && kind !== defaultKind(context) && kind !== "empty" ? kind : null;
     return;
   }
   // "tambah risol 10, kopi 5": the next one came in as well, or was it sold? In the stock both mean the same.
   const kind = leadingKind(safe, standIns);
   const isOnlyFirst = context.box === "sold" && ["added", "lost", "left"].includes(kind);
-  readPieces(safe, { ...context, line, standIns, lineKind: isOnlyFirst ? null : kind });
+  readPieces(safe, { ...context, line, hasGap, standIns, lineKind: isOnlyFirst ? null : kind });
 }
 
 // Nothing left of it.
@@ -205,7 +204,7 @@ function readPieces(safe, context) {
     const source = restore(item.source);
     // "risol 4, <not read>, sisa 16": sixteen of which? Written as one piece, "risol 4 sisa 16", it is clear.
     const isApart = item.source !== previous?.piece;
-    if (isAboutPrevious && (!previous || (isApart && order.unread.length > 0) || said.length === 0)) {
+    if (isAboutPrevious && (!previous || (isApart && (order.unread.length > 0 || context.hasGap)) || said.length === 0)) {
       addUnread({ source, reason: "number" }, context);
       return;
     }
@@ -220,7 +219,7 @@ function readPieces(safe, context) {
       box, line, name: isPackage ? `paket ${name}` : name, hint,
       unit: isPackage ? "" : unitKey(item.unit) || (isAboutPrevious ? previous.unit : ""),
       price: item.price, basis: item.basis, basisIsClear: item.basisIsClear, question: item.question,
-      either: null, readings: [], parts: null, source,
+      either: null, readings: [], parts: null, source, isKnown: context.known.has(nameKey(name)),
     };
     const add = (fields) => notes.entries.push({ ...base, ...fields, key: uniqueKey(`${source}|${base.name}|${fields.kind}`) });
     if (kind === "empty") {
@@ -352,15 +351,18 @@ function withoutTime(name, known) {
 
 // In the opening stock "sisa 16" is what there is now. What was written above it for the same item
 // (yesterday's recap, pasted whole) is already in that number.
-function asOpeningStock({ entries, unread, stated }) {
+function asOpeningStock({ entries, unread: notRead, stated, outgoing }) {
   const lastLeft = entries.findLastIndex((entry) => entry.kind === "left");
-  if (lastLeft < 0) return { entries, unread, stated };
+  const money = lastLeft < 0 ? outgoing.map((piece) => ({ ...piece, kind: null, name: null, reason: "number", readings: [] })) : [];
+  const unread = [...notRead, ...money];
+  const none = { outgoing: [], sales: [] };
+  if (lastLeft < 0) return { entries, unread, stated, ...none };
   const lastLeftOf = new Map(entries.flatMap(({ kind, name }, i) => (kind === "left" ? [[nameKey(name), i]] : [])));
   const isOver = (entry, i) => (["sold", "lost"].includes(entry.kind) && i < lastLeft) || lastLeftOf.get(nameKey(entry.name)) > i;
   const isRecap = entries.some((entry, i) => entry.kind === "sold" && i < lastLeft);
   return {
     entries: entries.filter((entry, i) => !isOver(entry, i)).map((entry) => (entry.kind === "left" ? { ...entry, kind: "stock" } : entry)),
     unread: isRecap ? unread.filter((entry) => !["sold", "lost", "added"].includes(entry.kind)) : unread,
-    stated: isRecap ? [] : stated,
+    stated: isRecap ? [] : stated, ...none,
   };
 }

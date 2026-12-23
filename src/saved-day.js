@@ -1,4 +1,4 @@
-// The two notes and everything answered, kept on this phone only: phones close pages in the background.
+// The notes, everything answered and the records of the closed days, kept on this phone only: phones close pages in the background.
 import { createDay, createKnowledge } from "./day-state.js";
 
 const STORAGE_KEY = "daily-stock-recap.day";
@@ -35,8 +35,11 @@ export function createSavedDay(storage) {
       } catch { /* blocked */ }
       if (text === null || text === "null") return { day: null, isDamaged: false };
       try {
-        const day = unpack(JSON.parse(text), true);
-        return { day, isDamaged: day === null };
+        const kept = JSON.parse(text);
+        const day = unpack(kept, true);
+        const month = unpackClosings(kept);
+        if (day) return { day: { ...day, ...month }, isDamaged: false };
+        return { day: month.closings.length > 0 ? { ...createDay(), ...month } : null, isDamaged: true };
       } catch {
         return { day: null, isDamaged: true };
       }
@@ -45,9 +48,9 @@ export function createSavedDay(storage) {
   };
 }
 
-function isEmpty({ stockText, soldText, previous, later, knowledge }) {
+function isEmpty({ stockText, soldText, spentText, previous, later, knowledge, closings, hasLostClosings }) {
   const hasLearned = Object.values(knowledge).some((list) => Object.keys(list).length > 0);
-  return !stockText.trim() && !soldText.trim() && !previous && !later && !hasLearned;
+  return !stockText.trim() && !soldText.trim() && !spentText.trim() && closings.length === 0 && !hasLostClosings && !previous && !later && !hasLearned;
 }
 
 // ---- What comes back from the phone is not trusted: the notes must be there, the rest may be left out ----
@@ -60,15 +63,34 @@ const isPrice = (value) => Number.isFinite(value) && value >= 0;
 const pick = (object, isGood) => Object.fromEntries(Object.entries(isObject(object) ? object : {}).filter(([, value]) => isGood(value)));
 const texts = (list) => (Array.isArray(list) ? list.filter(isText) : []);
 
+const isRecord = (record) => isObject(record) && isRealDate(record.date) && isPrice(record.in) && isPrice(record.out);
+const isRealDate = (value) => isDate(value) && new Date(`${value}T00:00:00Z`).toJSON()?.startsWith(value) === true;
+
+// Before v0.2.0 there were none. A record that cannot be read is left out, and the month then says that one is missing.
+function unpackClosings(kept) {
+  if (!isObject(kept)) return { closings: [], isRecorded: false, hasLostClosings: false };
+  const list = Array.isArray(kept.closings) ? kept.closings : [];
+  const closings = list.filter(isRecord).map(({ date, in: moneyIn, out, isPartial }) => ({ date, in: moneyIn, out, ...(isPartial === true && { isPartial }) }));
+  const isLost = closings.length < list.length || (kept.closings !== undefined && !Array.isArray(kept.closings));
+  return { closings, isRecorded: kept.isRecorded === true && isRecord(list.at(-1)), hasLostClosings: isLost || kept.hasLostClosings === true };
+}
+
+const isMoved = (piece) => isObject(piece) && isText(piece.text) && Number.isSafeInteger(piece.line) && piece.line >= 0 && isText(piece.before)
+  && (piece.after === null || isText(piece.after))
+  && (piece.key === undefined || isText(piece.key));
+
 function unpack(kept, hasNeighbours) {
   if (!isObject(kept) || !isText(kept.stockText) || !isText(kept.soldText)) return null;
   const known = isObject(kept.knowledge) ? kept.knowledge : createKnowledge();
+  const { closings: _, isRecorded: __, hasLostClosings: ___, ...empty } = createDay(); // these are not kept twice
   return {
-    ...createDay(),
+    ...empty,
     id: Number.isSafeInteger(kept.id) && kept.id > 0 ? kept.id : 1,
     date: isDate(kept.date) ? kept.date : null,
     confirmedOn: isDate(kept.confirmedOn) ? kept.confirmedOn : null,
     stockText: kept.stockText, soldText: kept.soldText,
+    spentText: isText(kept.spentText) ? kept.spentText : "",
+    moved: Array.isArray(kept.moved) ? kept.moved.filter(isMoved) : [],
     answers: pick(kept.answers, isAnswer),
     knowledge: {
       same: pick(known.same, isText), different: texts(known.different), untracked: texts(known.untracked),

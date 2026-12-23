@@ -37,7 +37,7 @@ test("typed text never becomes HTML", () => {
 });
 
 test("the rules know nothing about the page", () => {
-  const pageOnly = ["app.js", "question-view.js", "item-view.js", "recap-image.js"];
+  const pageOnly = ["app.js", "question-view.js", "item-view.js", "money-view.js", "recap-image.js"];
   for (const [name, code] of own) {
     if (!pageOnly.some((other) => name.endsWith(other))) assert.doesNotMatch(code, /\b(?:document|window|localStorage|navigator)\b/, name);
   }
@@ -48,7 +48,7 @@ test("no lookbehind in regular expressions: iPhones before iOS 16.4 cannot load 
 });
 
 test("every element the page's code asks for is in the page", () => {
-  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]).concat("other-sales")); // made by the page itself
   for (const [name, code] of own) {
     for (const [, id] of code.matchAll(/byId\("([^"]+)"\)/g)) assert.ok(ids.has(id), `${name}: ${id}`);
   }

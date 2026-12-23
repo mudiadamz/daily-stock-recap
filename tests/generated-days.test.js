@@ -119,7 +119,8 @@ test("600 days with expenses: every one is listed right or asked about, and the 
     const expenses = createExpenses(random, 1, 6);
     const day = withSpent(before, expenses.map((expense) => writeExpense(random, expense)).join(random.pick(["\n", "\n", ", ", " + "])));
     const [was, now] = [countDay(before), countDay(day)];
-    assert.deepEqual([now.items, now.total], [was.items, was.total], day.spentText);
+    const goods = ({ items, total }) => [total, ...items.map(({ name, opening, added, sold, lost, left, amount }) => [name, opening, added, sold, lost, left, amount])];
+    assert.deepEqual(goods(now), goods(was), day.spentText);
     // Nothing disappears: listed, or in a question.
     assert.ok(now.questions.length > 0 || now.expenses.length === expenses.length, day.spentText);
     if (now.questions.length > 0) continue;

@@ -1,7 +1,9 @@
 // From two notes to what is left and what was earned. Whatever can be counted in two ways is
 // not counted: it becomes a question with one-tap answers, and the item stays open until then.
 import { formatNumber, formatQuantity } from "./chat-receipt/format.js";
+import { countMoney, moveOut } from "./count-money.js";
 import { countPrices } from "./count-prices.js";
+import { HAS_BOUGHT, HAS_SOLD } from "./money-words.js";
 import { readNotes } from "./read-notes.js";
 import { findSimilar, isMaybeSame, nameKey } from "./similar-names.js";
 import { findFactor, isAmount, isContainer, pickBaseUnit } from "./units.js";
@@ -26,7 +28,8 @@ export function resolveKey(name, same) {
  * @param {object} day see createDay in day-state.js
  * @returns {{items: object[], questions: {id: string, text: string, options: {label: string, action: object}[], field: object|null}[],
  *   total: number, hasPrices: boolean, unpriced: object[], hasStock: boolean, isSettled: boolean, isComplete: boolean,
- *   ignored: object[], usedAnswers: Set<string>}}
+ *   ignored: object[], usedAnswers: Set<string>, expenses: object[], otherSales: object|null, moneyIn: number|null, moneyOut: number, moneyLeft: number|null}}
+ *   total: what was sold; for the money fields see count-money.js
  */
 export function countDay(day) {
   if (!counted.has(day)) counted.set(day, count(day));
@@ -55,14 +58,15 @@ function count(day) {
     else if (!item.isInStock) askAboutUnknown(item, items, context);
     else countLeft(item, context);
   }
-  const money = countPrices(items, context);
-  askAboutTotals([...stock.stated, ...sold.stated], money, context);
+  const prices = countPrices(items, context);
+  const { isTotalSales, ...money } = countMoney(day, sold, items, prices, context);
+  askAboutTotals([...stock.stated, ...sold.stated.filter(({ isOfLine }) => isOfLine || !isTotalSales)], { ...prices, total: money.total }, context);
 
   const isSettled = context.questions.length === 0;
   return {
     items: items.map(({ of: _, entries, ...item }) => ({ ...item, sources: entries.map(({ source }) => source) })),
-    questions: context.questions, total: money.total, hasPrices: money.hasPrices, unpriced: money.unpriced, hasStock, isSettled,
-    isComplete: isSettled && money.unpriced.length === 0, ignored: context.ignored, usedAnswers: context.usedAnswers,
+    questions: context.questions, ...money, hasStock, isSettled, isComplete: isSettled && money.unpriced.length === 0,
+    ignored: context.ignored, usedAnswers: context.usedAnswers,
   };
 }
 
@@ -75,7 +79,7 @@ function useAnswer(key, { answers, usedAnswers }) {
 }
 
 // Entries with the answers in them. The open ones stay, so that their item is known to be open.
-function settleEntries({ entries, unread, stated }, context) {
+function settleEntries({ entries, unread, stated, outgoing, sales }, context) {
   const settled = [];
   const isIgnored = (entry, patch) => patch?.isIgnored && context.ignored.push({ key: entry.key, source: entry.source });
   for (const entry of unread) {
@@ -98,7 +102,7 @@ function settleEntries({ entries, unread, stated }, context) {
     const question = askAboutEntry(entry, others);
     if (question) context.questions.push(question);
   }
-  return { entries: all, stated };
+  return { entries: all, stated, outgoing, sales };
 }
 
 const patchWith = (entry, patch, note) => ({ type: "patch", key: entry.key, patch, note: `${quote(entry.source)}: ${note}` });
@@ -112,12 +116,16 @@ const readingOptions = (entry) => entry.readings.map((reading) => ({
   action: patchWith(entry, { price: null, ...reading, readings: [], either: null }, amount(reading.qty, "", reading.name)),
 }));
 
+const HAS_RUPIAH = /(?:rp\.?\s*\d|\d\s*(?:rb|ribu|k|jt|juta)(?!\p{L}))/iu;
+// "plastik 5rb" between the sales: how many were sold, or what was it paid for?
+const maybeOut = (entry) => (entry.box === "sold" && !entry.isKnown && !HAS_SOLD.test(entry.source) ? [moveOut([entry])] : []);
+
 function askAboutUnread(entry) {
   const isName = entry.reason === "no_number" && entry.name;
   return {
     id: entry.key,
     text: isName ? `${quote(entry.source)} ${howMany(entry.kind)}` : `${quote(entry.source)} belum kebaca, jadi belum dihitung.`,
-    options: [...readingOptions(entry), ignore(entry), edit(entry)],
+    options: [...readingOptions(entry), ...(HAS_RUPIAH.test(entry.source) ? maybeOut(entry) : []), ignore(entry), edit(entry)],
     field: isName ? { label: "Jumlahnya", kind: "quantity", toAction: (qty) => patchWith(entry, { name: entry.name, qty }, formatQuantity(qty)) } : null,
   };
 }
@@ -133,7 +141,8 @@ function askAboutEntry(entry, others) {
       options: [option("Laku", "sold", "laku"), option("Masuk, tambah stok", "added", "masuk stok"), option("Rusak atau tidak dijual", "lost", "tidak dijual"),
         ...(entry.hint === "stock" ? [option("Stok awal", "stock", "stok awal")] : []),
         ...(entry.hint === "left" ? [option("Sisa", "left", "sisa")] : [])]
-        .filter(({ label }) => entry.hint !== "left" || /^(?:Laku|Sisa)$/.test(label)),
+        .filter(({ label }) => entry.hint !== "left" || /^(?:Laku|Sisa)$/.test(label))
+        .concat(entry.box === "sold" && price !== null && others.length === 1 && HAS_BOUGHT.test(source) ? [moveOut([entry])] : []),
     };
   }
   if (either !== null) {
@@ -143,7 +152,7 @@ function askAboutEntry(entry, others) {
         { label: `Ada ${formatNumber(either)} ${name}`, action: patchWith(entry, { either: null, qty: either }, `jumlahnya ${formatNumber(either)}`) },
         { label: `Harganya ${formatNumber(either)}`,
           action: patchWith(entry, { either: null, price: either, basis: "each", basisIsClear: true }, `harganya ${formatNumber(either)}`) },
-        ignore(entry),
+        ...maybeOut(entry), ignore(entry),
       ],
     };
   }
@@ -153,7 +162,7 @@ function askAboutEntry(entry, others) {
   return {
     id: `${entry.key}|count`,
     text: `${quote(source)} ${howMany(kind)}${isPriced ? ` ${formatNumber(price)} dihitung sebagai harga satunya.` : ""}`,
-    options: [...readingOptions(entry), ignore(entry)],
+    options: [...readingOptions(entry), ...(isPriced ? maybeOut(entry) : []), ignore(entry)],
     field: { label: "Jumlahnya", kind: "quantity", toAction: (value) => patchWith(entry, toPatch(value), formatQuantity(value)) },
   };
 }
