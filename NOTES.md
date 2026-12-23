@@ -4,7 +4,7 @@
 
 v0.1.0, 2026-12-23. The page works. Not published: no GitHub, no Vercel, no live link.
 
-Tested with Node 22.24 (113 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
+Tested with Node 22.24 (113 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
 
 HTML, CSS and scripts together are 195 KB, 61 KB when compressed.
 
@@ -35,7 +35,7 @@ HTML, CSS and scripts together are 195 KB, 61 KB when compressed.
 - Whatever is not certain is asked, at most three questions at a time, and can be taken back. Until then the recap itself says that it is not complete.
 - "Sisa 8" that does not agree with the count asks what happened to the difference: sold too, broken or lost, or the count is right.
 - "Tutup hari" makes what is left the opening stock, with its prices. A second tap changes nothing, and it can be undone.
-- The recap as WhatsApp text and as a picture, both from the same data. The text can be pasted back as opening stock.
+- The recap as WhatsApp text and as a picture, both from the same data. The text can be pasted back as opening stock, without the prices.
 - Sales without any stock already give a total and a recap.
 - 113 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
 
@@ -46,6 +46,7 @@ HTML, CSS and scripts together are 195 KB, 61 KB when compressed.
 - Publishing: a repository, a link, a preview picture for shared links (`og:image`), and the link in the README.
 - Only the day before is kept, for undoing and sending again. There is no history, and no total for a week.
 - Money that is not a sale ("bayar listrik 50rb", "utang Bu Sri 20rb") is shown as not read. It is never counted.
+- A recap pasted back as opening stock gives what was left, but not the prices.
 - Cost and profit are not there, only what was sold.
 - Two tabs share one day: the last change wins.
 - With 40 items a key press takes about 0.1 s in Chrome slowed down six times. Fine for a warung, slow for a shop with hundreds of items.
