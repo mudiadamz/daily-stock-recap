@@ -1,0 +1,8 @@
+# throwaway files from trying things out
+.work/
+node_modules/
+
+# the link to the Vercel project of the live demo
+.vercel
+
+.vercel
