@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildRecap, recapFileName, recapText } from "../src/recap.js";
 import { closeDay } from "../src/day-state.js";
-import { dayWith, tap } from "./helpers.js";
+import { dayWith, leftOf, tap } from "./helpers.js";
 
 const TODAY = "2026-12-23";
 const text = (day, shop = "") => recapText(buildRecap(day, { shop, today: TODAY }));
@@ -43,6 +43,14 @@ test("several prices of one item, kilos, and an item without stock", () => {
 
 test("nothing sold yet: only the stock, with today's date", () => {
   assert.equal(text(dayWith("risol 20", "")), "*Rekap hari ini*\nRabu, 23 Desember 2026\n\n*Sisa stok*\nrisol 20");
+});
+
+test("a name that ends in a number is set apart from the count, and still reads back", () => {
+  const recap = text(dayWith("surya 12: 10 @30rb", "surya 12 2\ntambah surya 12: 5"));
+  assert.match(recap, /\nsurya 12: 2 x 30\.000 = 60\.000\n/);
+  assert.match(recap, /\*Masuk\*\nsurya 12: 5\n/);
+  assert.match(recap, /\*Sisa stok\*\nsurya 12: 13$/);
+  assert.deepEqual(leftOf(dayWith(recap, "")), { "surya 12": 13 });
 });
 
 test("the recap of a closed day can still be made", () => {

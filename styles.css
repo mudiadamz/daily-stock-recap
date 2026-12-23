@@ -103,6 +103,11 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 .banner { margin-top: .8rem; padding: .75rem .9rem .85rem; border-radius: var(--radius); background: #fff; font-weight: 600; }
 .banner .choices { margin-top: .6rem; }
 .banner .choices:empty { display: none; }
+.is-started .notes h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-started .notes .privacy, .is-example #sold-hint { display: none; }
+.is-example #banner { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .6rem .9rem; }
+.is-example #banner p { flex: 1 1 7rem; }
+.is-example #banner .choices { margin-top: 0; }
 .banner.is-alert { background: var(--alert-soft); color: #8c1b14; }
 
 /* A torn edge between the sheets. */
@@ -145,7 +150,7 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 .item .money { font-variant-numeric: tabular-nums; }
 .price-line { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .45rem; }
 .price-line label { flex: 1; min-width: 8rem; }
-.price-line input { flex: none; width: 7rem; font-variant-numeric: tabular-nums; }
+.price-line input { flex: none; width: 8.2rem; font-variant-numeric: tabular-nums; }
 .price-line .choices { width: 100%; }
 
 .answers { margin-top: 1rem; }
@@ -182,6 +187,7 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 .closing { margin-top: 1.7rem; padding-top: 1.2rem; border-top: 2px dashed var(--ink); }
 .closing p { margin: .25rem 0 .8rem; }
 #clear-all { display: block; margin: 1rem auto 0; color: var(--ink); }
+.recap .privacy { margin-top: .2rem; text-align: center; }
 
 /* ---- The total while typing ---- */
 .total-bar {

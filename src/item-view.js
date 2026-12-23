@@ -21,7 +21,7 @@ export function createItemView({ onprice }) {
     story.hidden = story.textContent === "";
     money.textContent = describeMoney(item);
     money.hidden = money.textContent === "";
-    updatePrices(item, unpricedUnits);
+    updatePrices(item, item.isOpen ? [] : unpricedUnits); // first what is asked, then its price
   }
 
   function showLeft(item, hasStock) {
@@ -63,7 +63,8 @@ function describeStory(item, hasStock) {
   if (item.opening === null) return also || "";
   const parts = [`${formatQuantity(item.opening)} awal`, item.added > 0 && `${formatQuantity(item.added)} masuk`, sold,
     item.lost > 0 && `${formatQuantity(item.lost)} rusak atau tidak dijual`, also];
-  return parts.filter(Boolean).join(", ");
+  const told = parts.filter(Boolean);
+  return told.length > 1 ? told.join(", ") : ""; // "26 awal" says nothing new next to 26
 }
 
 // "7 laku (4 + 2 + 1)", or how it is known when only what is left was written.

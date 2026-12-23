@@ -54,7 +54,7 @@ function describeSales(item, hasPrices) {
 /** The recap as text, with the *bold* marks of WhatsApp. */
 export function recapText(recap) {
   const { sales, added, lost, left, total, totalLabel, openCount } = recap;
-  const simple = ({ name, count }) => `${name} ${count}`;
+  const simple = ({ name, count }) => `${apart(name)} ${count}`;
   const blocks = [
     [`*Rekap ${recap.shop || "hari ini"}*`, recap.dateText],
     sales.length > 0 && ["*Laku*", ...sales.map(saleText), total && `*${totalLabel}: ${total}*`],
@@ -66,10 +66,13 @@ export function recapText(recap) {
   return blocks.filter(Boolean).map((lines) => lines.filter(Boolean).join("\n")).join("\n\n");
 }
 
+// "surya 12: 2", not "surya 12 2".
+const apart = (name) => (/\d$/.test(name) ? `${name}:` : name);
+
 function saleText({ name, count, price, amount, isUnpriced }) {
   const missing = isUnpriced ? " (belum ada harga)" : "";
-  if (amount === null) return `${name} ${count}${missing}`;
-  return `${name} ${count}${price === null ? "" : ` x ${price}`} = ${amount}${missing}`;
+  if (amount === null) return `${apart(name)} ${count}${missing}`;
+  return `${apart(name)} ${count}${price === null ? "" : ` x ${price}`} = ${amount}${missing}`;
 }
 
 export function recapFileName({ shop, date }) {

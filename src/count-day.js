@@ -29,6 +29,14 @@ export function resolveKey(name, same) {
  *   ignored: object[], usedAnswers: Set<string>}}
  */
 export function countDay(day) {
+  if (!counted.has(day)) counted.set(day, count(day));
+  return counted.get(day);
+}
+
+// A day is never changed, only replaced, and the page, the recap and closing all need the same count.
+const counted = new WeakMap();
+
+function count(day) {
   const { answers, knowledge } = day;
   const context = { answers, knowledge, questions: [], ignored: [], usedAnswers: new Set() };
   const stock = settleEntries(readNotes(day.stockText, { box: "stock" }), context);
@@ -277,7 +285,7 @@ function askAboutUnknown(item, items, { questions }) {
       ...findSimilar(item.name, names).map((name) => ({ label: `Itu “${name}”`, action: { type: "same", from: item.key, to: nameKey(name) } })),
       { label: "Tidak pakai stok, hitung uangnya saja", action: { type: "untracked", key: item.key } },
       { label: "Abaikan", action: { type: "patch", key: keys[0], keys, patch: { isIgnored: true }, note: `${quote(entries[0].source)}: tidak dihitung` } },
-      edit(entries[0]),
+      ...(isSeveral ? [edit(entries[0])] : []),
     ],
     field: {
       label: `Stok awal ${item.name}`, kind: "quantity",

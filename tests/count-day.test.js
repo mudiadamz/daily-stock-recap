@@ -228,3 +228,14 @@ test("an answer belongs to its line: other text asks again", () => {
   assert.equal(questionsOf({ ...day, soldText: "teh 1\nrisol +10" }).filter((text) => /risol/.test(text)).length, 0);
   assert.equal(questionsOf({ ...day, soldText: "risol +11" }).length, 1);
 });
+
+test("a name that is not in the stock: few answers, the note itself is right above", () => {
+  const [question] = countDay(dayWith("risol 20", "risoles 3")).questions;
+  assert.deepEqual(question.options.map(({ label }) => label), ["Itu “risol”", "Tidak pakai stok, hitung uangnya saja", "Abaikan"]);
+  assert.equal(question.field.label, "Stok awal risoles");
+});
+
+test("the same day is counted once", () => {
+  const day = dayWith("risol 20", "risol 4");
+  assert.equal(countDay(day), countDay(day));
+});

@@ -55,6 +55,10 @@ function render() {
   byId("try-example").hidden = hasNotes || Boolean(day.previous);
   byId("count").hidden = byId("recap").hidden = !hasNotes;
   document.body.classList.toggle("has-notes", hasNotes);
+  document.body.classList.toggle("is-example", isExample);
+  if (!hasNotes && !day.previous) document.body.classList.remove("is-started");
+  byId("stock-hint").hidden = day.stockText.trim() !== "";
+  byId("recap-body").hidden = !hasSales();
   renderBanner();
   renderStorageNote(hasNotes);
   renderStockSummary(counted);
@@ -64,6 +68,11 @@ function render() {
   renderRecap(counted);
   renderBar(counted);
 }
+
+const hasSales = () => day.soldText.trim() !== "";
+
+// Whoever has seen what the page is for gets the room for the numbers. Never while typing: the box would jump.
+const makeRoom = () => document.body.classList.add("is-started");
 
 function renderBanner() {
   const [text, choices] = describeBanner();
@@ -83,7 +92,7 @@ function describeBanner() {
     const redone = day.isStockRedone ? " Stok awalnya dihitung ulang, jadi cek lagi kalau tadi kamu ubah sendiri." : "";
     const stock = day.stockText.trim() ? " Sisanya sudah jadi stok awal." : "";
     const choices = [["Kirim rekapnya", () => share(day.previous)], ["Batalkan", reopen]];
-    if (day.soldText.trim() === "") return [`${nameDate(day.previous.date)} sudah ditutup.${stock}${redone}${isExample ? " Ini masih contoh." : ""}`, choices];
+    if (!hasSales()) return [`${nameDate(day.previous.date)} sudah ditutup.${stock}${redone}${isExample ? " Ini masih contoh." : ""}`, choices];
     if (redone) return [redone.trim(), []];
   }
   if (isExample) return ["Ini contoh, tidak disimpan.", [["Mulai catatanku", startOwn]]];
@@ -96,14 +105,16 @@ function renderStorageNote(hasNotes) {
   const note = byId("storage-note");
   if (isDamaged && !hasNotes) note.textContent = "Catatan yang tersimpan rusak dan tidak bisa dibuka. Isi stok awalnya lagi, ya.";
   else if (!isSaved && hasNotes && !isExample) {
-    note.textContent = "Di sini catatannya tidak bisa disimpan. Salin rekapnya sebelum halaman ini ditutup, lalu tempel di Stok awal besok.";
+    note.textContent = hasSales() || day.previous
+      ? "Di sini catatannya tidak bisa disimpan. Salin rekapnya sebelum halaman ini ditutup, lalu tempel di Stok awal besok."
+      : "Di sini catatannya tidak bisa disimpan, jadi hilang kalau halaman ini ditutup.";
   } else note.textContent = "";
   note.hidden = note.textContent === "";
 }
 
 function renderStockSummary({ items }) {
   const count = items.filter((item) => item.isInStock).length;
-  const from = day.carriedFrom && day.carriedText ? `, dari sisa ${longDate(day.carriedFrom)}` : "";
+  const from = day.carriedFrom && day.carriedText ? ", sisa sebelumnya" : "";
   byId("stock-summary").textContent = count > 0 ? `(${count} barang${from})` : "";
 }
 
@@ -203,7 +214,7 @@ function describeProblem({ questions, items, hasPrices, unpriced }) {
 function renderBar({ questions, total, hasPrices, items } = countDay(day)) {
   const isAsking = questions.length > 0;
   const sold = items.filter((item) => item.sold > 0).length;
-  byId("total-bar").hidden = areButtonsReached || !document.body.classList.contains("has-notes");
+  byId("total-bar").hidden = areButtonsReached || (!isAsking && !hasSales());
   byId("total-bar").classList.toggle("has-questions", isAsking);
   byId("bar-label").textContent = isAsking ? "Belum lengkap" : hasPrices ? "Laku hari ini" : "Laku";
   byId("bar-total").textContent = isAsking ? `${questions.length} ditanya` : hasPrices ? `Rp ${formatNumber(total)}` : `${sold} barang`;
@@ -227,6 +238,7 @@ function close() {
     return;
   }
   change(next);
+  makeRoom();
   byId("stock-box").open = next.stockText.trim() === "";
   window.scrollTo(0, 0);
   boxes.sold.focus({ preventScroll: true });
@@ -366,6 +378,7 @@ byId("try-example").addEventListener("click", () => {
   cleared = null;
   day = setText(setText(createDay(), "stock", EXAMPLE.stock, today()), "sold", EXAMPLE.sold, today());
   render();
+  makeRoom();
 });
 byId("close-day").addEventListener("click", close);
 byId("clear-all").addEventListener("click", clearAll);
@@ -415,4 +428,5 @@ function start() {
     render();
   }
   byId("stock-box").open = !day.carriedText;
+  if (document.body.classList.contains("has-notes")) makeRoom();
 }

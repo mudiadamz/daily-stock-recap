@@ -27,6 +27,10 @@ test("the page says that the notes are kept on this phone, and which button remo
   assert.match(html, /<button[^>]*id="clear-all"[^>]*>Kosongkan/);
 });
 
+test("the privacy sentence stays in sight next to the button that removes the notes", () => {
+  assert.match(html, /id="clear-all"[^>]*>[^<]+<\/button>\s*<p class="privacy">Catatan ini tidak dikirim ke mana pun\.<\/p>/);
+});
+
 test("typed text never becomes HTML", () => {
   for (const [name, code] of scripts) assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/, name);
 });

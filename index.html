@@ -65,29 +65,32 @@
 
     <section class="recap" id="recap" aria-labelledby="recap-title" hidden>
       <div class="inner">
-        <h2 id="recap-title">Rekap</h2>
-        <div id="bubble" class="bubble"></div>
-        <div class="field">
-          <label for="shop">Nama warung atau toko</label>
-          <input id="shop" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Boleh kosong">
-        </div>
-        <div id="actions">
-          <p id="problem" class="problem" role="status"></p>
-          <button type="button" id="send" class="button main wide">Kirim rekap</button>
-          <div class="two">
-            <button type="button" id="copy" class="button">Salin teks</button>
-            <button type="button" id="picture" class="button">Kirim gambar</button>
+        <div id="recap-body">
+          <h2 id="recap-title">Rekap</h2>
+          <div id="bubble" class="bubble"></div>
+          <div class="field">
+            <label for="shop">Nama warung atau toko</label>
+            <input id="shop" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Boleh kosong">
           </div>
-          <p id="message" class="message" role="status"></p>
-          <img id="saved" class="saved" alt="Gambar rekap yang bisa disimpan" hidden>
-        </div>
-
-        <div class="closing">
-          <h2>Sudah selesai hari ini?</h2>
-          <p id="close-note"></p>
-          <button type="button" id="close-day" class="button wide">Tutup hari</button>
+          <div id="actions">
+            <p id="problem" class="problem" role="status"></p>
+            <button type="button" id="send" class="button main wide">Kirim rekap</button>
+            <div class="two">
+              <button type="button" id="copy" class="button">Salin teks</button>
+              <button type="button" id="picture" class="button">Kirim gambar</button>
+            </div>
+            <p id="message" class="message" role="status"></p>
+            <img id="saved" class="saved" alt="Gambar rekap yang bisa disimpan" hidden>
+          </div>
+  
+          <div class="closing">
+            <h2>Sudah selesai hari ini?</h2>
+            <p id="close-note"></p>
+            <button type="button" id="close-day" class="button wide">Tutup hari</button>
+          </div>
         </div>
         <button type="button" id="clear-all" class="remove">Kosongkan semua catatan</button>
+        <p class="privacy">Catatan ini tidak dikirim ke mana pun.</p>
       </div>
     </section>
   </main>
