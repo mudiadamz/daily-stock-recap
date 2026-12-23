@@ -184,10 +184,15 @@ function readPieces(safe, context) {
   const { standIns, line, notes, box, uniqueKey } = context;
   const { text, sums } = addUp(safe);
   const order = parseOrder(text);
+  const writtenSums = new Map(); // what was typed for each sum, in that order
+  for (const { sum, written } of sums) writtenSums.set(String(sum), [...(writtenSums.get(String(sum)) ?? []), written]);
   const restore = (source) => {
-    let original = source;
-    for (const { sum, written } of sums) original = original.replace(new RegExp(`(^|\\D)${sum}(?!\\d)`), (_, before) => before + written);
-    return standIns.restore(original);
+    const used = new Map(); // in "risol 4+6 @10" only the first 10 is the sum
+    return standIns.restore(source.replace(/\d+/g, (digits) => {
+      const index = used.get(digits) ?? 0;
+      used.set(digits, index + 1);
+      return writtenSums.get(digits)?.[index] ?? digits;
+    }));
   };
   const pieces = order.items.map((item) => ({ item, ...standIns.takeMarkers(item.name) }));
   let previous = null; // the item that "sisa 16" is about in "risol laku 4, sisa 16"
@@ -198,7 +203,9 @@ function readPieces(safe, context) {
     const said = [...new Set(kinds.filter((kind) => !SILENT.has(kind)))];
     const isAboutPrevious = !/\p{L}/u.test(rest);
     const source = restore(item.source);
-    if (isAboutPrevious && (!previous || order.unread.length > 0 || said.length === 0)) {
+    // "risol 4, <not read>, sisa 16": sixteen of which? Written as one piece, "risol 4 sisa 16", it is clear.
+    const isApart = item.source !== previous?.piece;
+    if (isAboutPrevious && (!previous || (isApart && order.unread.length > 0) || said.length === 0)) {
       addUnread({ source, reason: "number" }, context);
       return;
     }
@@ -231,7 +238,7 @@ function readPieces(safe, context) {
       add({ kind, parts: index >= 0 ? sums[index].parts : null, ...readCount(item, name) });
     }
     if (!isAboutPrevious) {
-      previous = base;
+      previous = { ...base, piece: item.source };
       const isBehind = said.length > 0 && !context.lineKind;
       trailing = isBehind && SPECIFIC.has(kind) && kind !== defaultKind(context) ? kind : hint;
     }
@@ -348,10 +355,8 @@ function withoutTime(name, known) {
 function asOpeningStock({ entries, unread, stated }) {
   const lastLeft = entries.findLastIndex((entry) => entry.kind === "left");
   if (lastLeft < 0) return { entries, unread, stated };
-  const isOver = (entry, i) => {
-    if (["sold", "lost"].includes(entry.kind) && i < lastLeft) return true;
-    return entries.some((other, j) => j > i && other.kind === "left" && nameKey(other.name) === nameKey(entry.name));
-  };
+  const lastLeftOf = new Map(entries.flatMap(({ kind, name }, i) => (kind === "left" ? [[nameKey(name), i]] : [])));
+  const isOver = (entry, i) => (["sold", "lost"].includes(entry.kind) && i < lastLeft) || lastLeftOf.get(nameKey(entry.name)) > i;
   const isRecap = entries.some((entry, i) => entry.kind === "sold" && i < lastLeft);
   return {
     entries: entries.filter((entry, i) => !isOver(entry, i)).map((entry) => (entry.kind === "left" ? { ...entry, kind: "stock" } : entry)),

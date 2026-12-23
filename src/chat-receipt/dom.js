@@ -32,6 +32,25 @@ export function showQuestion(box, { text, options = [], onpick }) {
   );
 }
 
+/** Copy a text, also where the page may not use the clipboard directly. Says whether it worked. */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return copyOldWay(text);
+  }
+}
+
+function copyOldWay(text) {
+  const area = element("textarea", { value: text, className: "offscreen", readOnly: true });
+  document.body.append(area);
+  area.select();
+  const isCopied = document.execCommand("copy");
+  area.remove();
+  return isCopied;
+}
+
 /** localStorage, or null where the phone does not allow it. */
 export function openStorage() {
   try {

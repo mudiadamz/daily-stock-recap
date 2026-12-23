@@ -5,14 +5,12 @@
 import { askPrice, readItems } from "./order-item.js";
 import { cleanLine, isFiller, normalize, tokenize } from "./order-tokens.js";
 import {
-  ALREADY_IN, COUNT_UNITS, DEPOSIT, DISCOUNT, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, SHIPPING, TAIL_WORDS,
-  TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
+  ALREADY_IN, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
 } from "./order-words.js";
+import { isPlaceWithPostcode } from "./place.js";
+import { FEES, alone, findFee, splitLine } from "./split-line.js";
 import { joinTwoLines } from "./two-lines.js";
 
-const FEES = [["shipping", SHIPPING], ["discount", DISCOUNT], ["deposit", DEPOSIT]];
-const alone = (pattern) => new RegExp(`(^|[^\\p{L}\\p{N}])(${pattern.source})(?![\\p{L}\\p{N}])`, "iu");
-const FEE_WORDS = FEES.map(([kind, pattern]) => [kind, alone(pattern)]);
 const FREE_WORD = alone(FREE);
 const ALREADY_IN_WORD = alone(ALREADY_IN);
 
@@ -55,12 +53,11 @@ function readAlone(line) {
   return order;
 }
 
-const findFee = (text) => FEE_WORDS.find(([, pattern]) => pattern.test(text));
-
-// Lines without the sender and the bullet or list number in front.
-function readLines(text, senders) {
+// Lines without the sender and the bullet or list number in front. `stamp` is the day and time of a copied message.
+export function readLines(text, senders) {
   const lines = [];
   let sender = null;
+  let stamp = null;
   let expected = 1;
   let isAfterBlank = false;
   for (const raw of text.split(/\r\n|[\n\r\u2028\u2029]/)) {
@@ -69,6 +66,7 @@ function readLines(text, senders) {
     if (copied) {
       sender = copied[1].trim();
       if (!senders.includes(sender)) senders.push(sender);
+      stamp = copied[0].slice(0, copied[0].lastIndexOf(copied[1]));
       line = line.slice(copied[0].length).trim();
     }
     if (!line) {
@@ -87,7 +85,7 @@ function readLines(text, senders) {
     } else if (bullet) {
       marker = bullet[0];
     }
-    lines.push({ text: line.slice(marker.length), sender, isListed: marker !== "", isNumbered: Boolean(numbered), isUnclear, isAfterBlank });
+    lines.push({ text: line.slice(marker.length), sender, stamp, isListed: marker !== "", isNumbered: Boolean(numbered), isUnclear, isAfterBlank });
     isAfterBlank = false;
   }
   return lines;
@@ -138,6 +136,7 @@ function readPiece(source, context, order) {
   if (!hasNumber) return readWithoutNumber({ source, text, tokens, words, isListed }, order);
   if (text.includes("~") || words.some((word) => NOT_AN_ITEM.has(word)) || /g(?:a|ak)\s+jadi/i.test(text)) return "number";
   if (isPlace && tokens.filter((token) => token.type === "number" || token.type === "price").length < 2) return "number";
+  if (isPlaceWithPostcode(tokens)) return "number";
   const items = readItems(tokens, text);
   if (!items) return readBeforeTotal(source, context, order) ? null : "number";
   order.items.push(...items.map((item) => ({ ...item, source })));
@@ -146,19 +145,37 @@ function readPiece(source, context, order) {
 
 // "2 risol 5rb 1 kopi 5rb = 15rb": what is in front of the sum, and the sum to compare with.
 const TOTAL_AT_END = /\s*(?:=|(?:^|\s)(?:total|totalnya|jadi|jadinya|semua|semuanya))\s*((?:rp\.?\s*)?\d[\d.,]*\s*(?:rb|ribu|k|jt|juta)?)\s*$/i;
+const MOST_AMOUNTS = 5;
 
 function readBeforeTotal(source, context, order) {
-  const match = TOTAL_AT_END.exec(source);
-  if (!match || match.index === 0) return false;
+  const totals = findTotalsAtEnd(source);
+  if (totals.length === 0) return false;
+  // One is taken off and the rest is tried again. With more amounts than one item can have, there is nothing to try yet.
+  const taken = totals.slice(0, Math.max(1, totals.length - MOST_AMOUNTS)).reverse();
   const trial = { ...order, items: [], unread: [], statedTotals: [] };
-  if (readPiece(source.slice(0, match.index), context, trial) !== null) return false;
+  if (readPiece(source.slice(0, taken[0].index), context, trial) !== null) return false;
   // "2 risol 5rb = 12rb" is one item that does not add up, not a sum of several.
   if (trial.items.length + context.earlier < (findFee(source) ? 1 : 2)) return false;
-  if (!readStatedTotal(tokenize(normalize(`total ${match[1]}`)), trial)) return false;
+  if (!taken.every(({ amount }) => readStatedTotal(tokenize(normalize(`total ${amount}`)), trial))) return false;
   order.items.push(...trial.items);
   order.statedTotals.push(...trial.statedTotals);
   for (const [kind] of FEES) order[kind] = trial[kind];
   return true;
+}
+
+// The sums at the end, the last one first. "= 15rb total 15rb" are two.
+function findTotalsAtEnd(source) {
+  const totals = [];
+  for (let end = source.length; end > 0;) {
+    // A sum is short, so a few letters are enough. Only when it does not start inside them, all of the text is searched.
+    let from = Math.max(0, end - 60);
+    let match = TOTAL_AT_END.exec(source.slice(from, end));
+    if (from > 0 && !match?.index) [from, match] = [0, TOTAL_AT_END.exec(source.slice(0, end))];
+    if (!match) break;
+    end = from + match.index;
+    if (end > 0) totals.push({ index: end, amount: match[1] });
+  }
+  return totals;
 }
 
 function readFee(kind, pattern, { source, text, hasNumber }, order) {
@@ -220,108 +237,4 @@ function readWithoutNumber({ source, text, tokens, words, isListed }, order) {
   const name = text.slice(names[0].start, names.at(-1).end);
   order.items.push({ name, unit: "", qty: 1, price: null, basis: "each", basisIsClear: true, question: null, source });
   return null;
-}
-
-// ---- One line into pieces -------------------------------------------------
-
-const SEPARATOR = /[;|]|\s\/\s|,|\+|&|(?<w>\s(?:dan|sama|trus|terus|lalu)(?=\s))|[.!?]+(?=\s)/giu;
-const ABBREVIATION = /(?:^|[\s(])(?:rp|jl|jln|no|gg|tgl|hp|telp|dr|bpk|ny|kec|kel|a\.n)$/i;
-const HOW_MUCH = "(?:(?:total|totalnya|jadi|jadinya|semua|semuanya)\\s+)?(?:berapa|brp)";
-const TAIL = new RegExp(`\\s(?=(?:${[...TAIL_WORDS].join("|")}|${HOW_MUCH})(?![\\p{L}\\p{N}]))`, "giu");
-
-/** Pieces of a line that can each be read alone: { text, start, end }. */
-function splitLine(line) {
-  const pieces = [];
-  let current = { start: 0, end: 0 };
-  for (const cut of [...findCuts(line), { index: line.length, length: 0, kind: "end" }]) {
-    const next = { start: current.next ?? 0, end: cut.index, next: cut.index + cut.length, kind: cut.kind };
-    if (pieces.length > 0 && belongsToPrevious(line, pieces, next)) {
-      pieces.at(-1).end = next.end;
-      pieces.at(-1).kind = next.kind;
-    } else {
-      pieces.push(next);
-    }
-    current = next;
-  }
-  return pieces.flatMap((piece) => splitTail(line, piece)).map((piece) => trimPiece(line, piece)).filter((piece) => piece.text);
-}
-
-function findCuts(line) {
-  const cuts = [];
-  const brackets = [...line.matchAll(/\([^()]*\)/g)].map((match) => [match.index, match.index + match[0].length]);
-  for (const match of line.matchAll(SEPARATOR)) {
-    const [mark] = match;
-    if (brackets.some(([start, end]) => match.index > start && match.index < end)) continue; // 2 (1 pedas, 1 sedang)
-    const before = line[match.index - 1] ?? "";
-    const after = line[match.index + mark.length] ?? "";
-    if (mark === "," && (after === "-" || (/\d/.test(before) && /\d/.test(after) && !isBetweenItems(line, match.index)))) continue;
-    if (/^\s\/\s$/.test(mark) && COUNT_UNITS.has(/^\p{L}+/u.exec(line.slice(match.index + 3))?.[0].toLowerCase())) continue; // 12rb / butir
-    if (mark[0] === "." && ABBREVIATION.test(line.slice(0, match.index))) continue;
-    const kind = /^[.!?]/.test(mark) ? "stop" : /^[,;|]|\//.test(mark) ? "comma" : "and";
-    const keep = mark.includes("?") ? mark.length : 0; // the question mark stays with its sentence
-    cuts.push({ index: match.index + keep, length: mark.length - keep, kind });
-  }
-  return cuts;
-}
-
-// 1,5jt and 5.000,- are one number. In "@15.000,1 mie goreng" the next item starts.
-function isBetweenItems(line, comma) {
-  return /(?:\.\d{3}|\d{4,})$/.test(line.slice(0, comma)) && /^[1-9]\d{0,2}\s*(?:x\s*)?\p{L}/iu.test(line.slice(comma + 1));
-}
-
-function belongsToPrevious(line, pieces, next) {
-  const previous = pieces.at(-1);
-  if (previous.kind === "stop") return false;
-  const left = look(line.slice(previous.start, previous.end));
-  const right = look(line.slice(next.start, next.end));
-  if (left.isFee || right.isFee || (!left.hasName && !left.hasNumber)) return false;
-  if (previous.kind === "comma") {
-    // "2 risol, 5rb": the price of the one item in front of it.
-    const isOnlyOne = pieces.filter((piece) => {
-      const seen = look(line.slice(piece.start, piece.end));
-      return seen.hasName && !seen.hasPrice;
-    }).length === 1;
-    return !right.hasName && right.hasNumber && left.hasName && !left.hasPrice && isOnlyOne;
-  }
-  // "+", "dan", "sama" only split when a new item clearly starts.
-  if (!right.hasName) return right.hasNumber;
-  if (right.startsWithNumber || left.hasPrice) return false;
-  return !(left.hasNumber && right.hasNumber);
-}
-
-function look(source) {
-  const tokens = tokenize(normalize(source));
-  const isBigNumber = (token) => token.type === "number" && !token.unit && token.value >= 1_000;
-  const first = tokens.find((token) => !isFiller(token));
-  return {
-    hasName: tokens.some((token) => token.type === "word" && !isFiller(token)),
-    hasNumber: tokens.some((token) => token.type === "number" || token.type === "price"),
-    hasPrice: tokens.some((token) => token.type === "price" || isBigNumber(token)),
-    startsWithNumber: first?.type === "number",
-    isFee: Boolean(findFee(source)),
-  };
-}
-
-// "2 risol 5rb ongkir 10rb" and "2 risol 5rb kirim jam 10": the item ends where the new subject starts.
-function splitTail(line, piece) {
-  const text = line.slice(piece.start, piece.end);
-  const cuts = [...text.matchAll(TAIL)].map((match) => match.index).slice(0, 1);
-  for (const [, pattern] of FEE_WORDS) {
-    const match = pattern.exec(text);
-    if (match) cuts.push(match.index + match[1].length); // the fee starts at its name: "ongkir 10rb"
-  }
-  const starts = cuts.sort((a, b) => a - b).filter((index) => {
-    const before = look(text.slice(0, index));
-    return before.hasNumber && (before.hasName || before.isFee) && index > 0;
-  });
-  if (starts.length === 0) return [piece];
-  const [cut] = starts;
-  const rest = { ...piece, start: piece.start + cut };
-  return [{ ...piece, end: piece.start + cut }, ...splitTail(line, rest)];
-}
-
-function trimPiece(line, { start, end }) {
-  while (start < end && /[\s,.;:]/.test(line[start])) start++;
-  while (end > start && /[\s,.;:]/.test(line[end - 1])) end--;
-  return { text: line.slice(start, end), start, end };
 }

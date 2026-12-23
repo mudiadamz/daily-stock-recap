@@ -6,6 +6,8 @@ import { NOT_YET, PHRASES } from "./stock-words.js";
 const KIND_LETTERS = { stock: "s", sold: "t", added: "p", lost: "r", left: "l", empty: "h", emptyCount: "j", unsure: "v", zero: "z", said: "k" };
 const LETTER_KINDS = new Map(Object.entries(KIND_LETTERS).map(([kind, letter]) => [letter, kind]));
 const STAND_IN = /qz(?:m[a-z][bcdfghjk]+|n[bcdfghjk]+)/g;
+const STAND_IN_AND_AFTER = new RegExp(`(${STAND_IN.source})( 1| )?`, "g"); // what `add` can have put behind it
+const NEAR = 20; // letters: enough to see the word next to a phrase, without reading the whole line for each phrase
 
 const WORD_BEFORE = "(^|[^\\p{L}\\p{N}])"; // no lookbehind: older iPhones cannot load it
 const WORD_AFTER = "(?![\\p{L}\\p{N}])";
@@ -44,9 +46,11 @@ export function createStandIns() {
       let result = text;
       for (const [kind, pattern] of MARKERS) {
         result = result.replace(pattern, (whole, before, phrase, offset, all) => {
-          if (kind === "empty" && ENDS_WITH_NOT_YET.test(all.slice(0, offset) + before)) return whole;
-          if (/^gratis$/i.test(phrase) && /^\s*ong/i.test(all.slice(offset + whole.length))) return whole; // free delivery
-          const hasCount = kind === "empty" && /^\s*:?\s*\d/.test(all.slice(offset + whole.length)); // "habis 20"
+          const end = offset + whole.length;
+          const behind = all.slice(end, end + NEAR);
+          if (kind === "empty" && ENDS_WITH_NOT_YET.test(all.slice(Math.max(0, offset - NEAR), offset) + before)) return whole;
+          if (/^gratis$/i.test(phrase) && /^\s*ong/i.test(behind)) return whole; // free delivery
+          const hasCount = kind === "empty" && /^\s*:?\s*\d/.test(behind); // "habis 20"
           // Sold out has no number; the parser needs one to see an item.
           return before + add(`qzm${KIND_LETTERS[hasCount ? "emptyCount" : kind]}`, phrase, kind === "empty" && !hasCount ? " 1" : "");
         });
@@ -55,12 +59,13 @@ export function createStandIns() {
     },
     hideMarker: (kind, original, after = "") => add(`qzm${KIND_LETTERS[kind]}`, original, after),
     /** The text as it was written. */
-    restore(text) {
-      let result = text;
-      for (const [word, { original, after }] of [...originals].reverse()) {
-        result = result.replaceAll(word + after, () => original).replaceAll(word, () => original);
-      }
-      return result;
+    restore: function restore(text) {
+      return text.replace(STAND_IN_AND_AFTER, (whole, word, behind = "") => {
+        if (!originals.has(word)) return whole;
+        const { original, after } = originals.get(word);
+        // A hidden name can hold a stand-in itself: "[es teh] 3 kg".
+        return restore(original) + (behind.startsWith(after) ? behind.slice(after.length) : behind);
+      });
     },
     /** What the marker words in a text say, and the text without them. */
     takeMarkers(text) {

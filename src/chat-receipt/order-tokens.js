@@ -21,7 +21,7 @@ export function cleanLine(line) {
     .replace(/[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, (mark) => (/[✕✖❌]/u.test(mark) ? "x" : " "))
     .replace(/×/g, "x")
     .replace(/(^|[\s(,;:])[*_]+(?=\S)/g, "$1")
-    .replace(/(\S)[*_]+(?=$|[\s),;:.!?])/g, "$1")
+    .replace(/(\S)[*_]+/g, (run, first, start, all) => (/^[\s),;:.!?]?$/.test(all[start + run.length] ?? "") ? first : run))
     .replace(/½/g, " 1/2").replace(/¼/g, " 1/4").replace(/¾/g, " 3/4")
     .replace(/ {2,}/g, " ")
     .trim();
@@ -31,7 +31,7 @@ export function cleanLine(line) {
 export function normalize(text) {
   return digitsForWords(text)
     .replace(/(\d)\s*,-+/g, "$1") // 5.000,-
-    .replace(/(\d{1,3}(?:\.\d{3})+),00?(?!\d)/g, "$1") // 5.000,00
+    .replace(/(\d\.\d{3}),00?(?!\d)/g, "$1") // 5.000,00
     .replace(SLANG_AFTER_AT, "@ ")
     .replace(new RegExp(`(\\d${PRICE_UNIT}?)\\s*[x*]\\s*(?=\\d|rp|@)`, "gi"), "$1 x ")
     .replace(/(^|\s)x\s*(?=\d)/gi, "$1x ")
@@ -49,9 +49,10 @@ export function tokenize(text) {
   const amounts = findAmounts(text);
   const tokens = [];
   let index = 0;
+  let next = 0; // the first amount that is still to come
   while (index < text.length) {
-    if (amounts[0]?.start === index) {
-      const amount = readAfterCount(amounts.shift(), text);
+    if (amounts[next]?.start === index) {
+      const amount = readAfterCount(amounts[next++], text);
       tokens.push({ type: "price", ...amount });
       index = amount.end;
       continue;
@@ -59,14 +60,14 @@ export function tokenize(text) {
     const token = readToken(text, index);
     if (token.type !== "skip") tokens.push(token);
     index = token.end;
-    while (amounts[0]?.start < index) amounts.shift(); // swallowed by a longer word
+    while (amounts[next]?.start < index) next++; // swallowed by a longer word
   }
   return joinTokens(tokens, text);
 }
 
 // "hampers 2 250rb": alone, "2 250rb" could be one number. In an order line the 2 is the quantity.
 function readAfterCount(amount, text) {
-  if (amount.value !== null || !/\d $/.test(text.slice(0, amount.start))) return amount;
+  if (amount.value !== null || !/\d $/.test(text.slice(Math.max(0, amount.start - 2), amount.start))) return amount;
   const alone = parseAmount(amount.text);
   return alone ? { ...amount, value: alone.value, checks: alone.checks } : amount;
 }
@@ -145,10 +146,13 @@ export function readValue(raw) {
 // Tokens that only mean something together.
 function joinTokens(tokens, text) {
   const joined = [];
+  const firstName = tokens.findIndex((token) => token.type === "word" && !isFiller(token));
+  let hasNumber = false; // in what is joined so far
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     const next = tokens[i + 1];
     const last = joined.at(-1);
+    hasNumber ||= last?.type === "number";
     const nextWord = next?.type === "word" ? next.text.toLowerCase() : null;
     const perUnit = nextWord === "m" ? "meter" : nextWord; // "60rb/m"
     if (token.type === "number" && nextWord && SIZE_UNITS.has(nextWord)) {
@@ -159,7 +163,7 @@ function joinTokens(tokens, text) {
       i++;
     } else if (token.type === "number" && last?.type === "word" && NUMBER_BELONGS_AFTER.has(last.text.toLowerCase())) {
       joined[joined.length - 1] = make("word", text, last.start, token.end); // level 3
-    } else if (token.type === "number" && nextWord && COUNT_UNITS.has(nextWord) && !isFruit(tokens, i) && !isNextPackage(tokens, i)) {
+    } else if (token.type === "number" && nextWord && COUNT_UNITS.has(nextWord) && !isFruit(tokens, i) && !isNextPackage(tokens, i, firstName)) {
       joined.push({ ...token, end: next.end, text: text.slice(token.start, next.end), unit: next.text.toLowerCase(), isWeight: WEIGHTS.has(nextWord) });
       i++;
     } else if ((token.type === "slash" || /^per$/i.test(token.text)) && nextWord && COUNT_UNITS.has(perUnit)) {
@@ -170,8 +174,8 @@ function joinTokens(tokens, text) {
     } else if (token.type === "slash" || token.type === "dash") {
       // Between numbers it is a range, a date or a phone number; elsewhere it is only a line.
       if (isNumeric(last) && isNumeric(next)) joined.push({ ...token, type: "bad" });
-    } else if (token.type === "price" && next?.type === "number" && next.value === 1 && COUNT_UNITS.has(tokens[i + 2]?.text.toLowerCase())
-      && joined.some((earlier) => earlier.type === "number")) {
+    } else if (hasNumber && token.type === "price" && next?.type === "number" && next.value === 1
+      && COUNT_UNITS.has(tokens[i + 2]?.text.toLowerCase())) {
       joined.push(token, make("per", text, next.start, tokens[i + 2].end, { unit: tokens[i + 2].text.toLowerCase() })); // "3 risol 5rb sebiji"
       i += 2;
     } else {
@@ -188,14 +192,15 @@ function isFruit(tokens, index) {
 }
 
 // "paket A 2 paket B 1": the second "paket" starts the next name.
-function isNextPackage(tokens, index) {
-  return tokens[index + 1].text.toLowerCase() === "paket" && tokens[index + 2]?.type === "word"
-    && tokens.slice(0, index).some((token) => token.type === "word" && !isFiller(token));
+function isNextPackage(tokens, index, firstName) {
+  return tokens[index + 1].text.toLowerCase() === "paket" && tokens[index + 2]?.type === "word" && firstName < index;
 }
 
 /** True for greetings, forms of address and other words around an order. */
 export function isFiller(token) {
   if (token.type !== "word") return false;
   const low = token.text.toLowerCase();
-  return FILLER.has(low) || FILLER.has(low.replace(/(.)\1+$/u, "$1")); // "yaaa", "kakk"
+  let end = low.length; // "yaaa", "kakk"
+  while (end > 1 && low[end - 1] === low[end - 2]) end--;
+  return FILLER.has(low) || FILLER.has(low.slice(0, end));
 }

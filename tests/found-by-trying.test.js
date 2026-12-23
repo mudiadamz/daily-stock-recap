@@ -148,3 +148,35 @@ test("'@500' is asked once for all of them, and not again tomorrow", () => {
   const next = setText(closeDay(day, day.id), "sold", "permen 1", "2026-12-24");
   assert.deepEqual([questionsOf(next), countDay(next).total], [[], 500]);
 });
+
+test("a place with its postcode is shown as not read, never counted as an item", () => {
+  for (const line of ["Bandung 40100", "Kota Bandung 40100", "Bandung, 40100", "Garut 44100", "Jakarta Selatan 12100", "kode pos 40100"]) {
+    const day = dayWith("risol 20 @5rb", `risol 4\n${line}`);
+    assert.deepEqual([leftOf(day), countDay(day).total], [{ risol: 16 }, 20_000], line);
+    const { questions } = countDay(day);
+    assert.equal(questions.length, 1, line);
+    assert.ok(questions[0].text.includes(line), questions[0].text);
+    assert.ok(questions[0].options.every(({ label }) => !/Ada|Harganya/.test(label)), line);
+    assert.deepEqual(questionsOf(tap(day, /Abaikan/)), [], line);
+    assert.deepEqual(leftOf(dayWith(`risol 20\n${line}`, "")), { risol: 20 }, line);
+  }
+});
+
+test("goods with a place in the name stay goods", () => {
+  assert.deepEqual(leftOf(dayWith("nasi padang 20 @25000\nkopi aceh 15\nBandung 12", "nasi padang 3, kopi aceh 5, Bandung 2")),
+    { "nasi padang": 17, "kopi aceh": 10, Bandung: 10 });
+  assert.match(questionsOf(dayWith("kopi aceh 40100", ""))[0], /jumlahnya, atau harganya/);
+  assert.match(questionsOf(dayWith("Bandung 20", "Bandung 40100"))[0], /jumlahnya, atau harganya/); // an item here, the stock says so
+});
+
+test("something unread on the line does not make 'sisa 16' right behind its item unsure", () => {
+  for (const other of ["Bandung 40100", "bayar listrik 50rb"]) {
+    for (const line of [`risol 4 sisa 16, ${other}`, `${other}, risol 4 sisa 16`]) {
+      const day = dayWith("risol 20 @5rb", line);
+      assert.deepEqual([leftOf(day), soldOf(day), questionsOf(day).length], [{ risol: 16 }, { risol: 4 }, 1], line);
+    }
+    // Apart from it, it can be about what was not read.
+    assert.ok(questionsOf(dayWith("risol 20 @5rb", `risol 4, ${other}, sisa 9`)).some((text) => text.includes("“sisa 9”")), other);
+  }
+  assert.deepEqual(leftOf(dayWith("gas 3 kg habis, Bandung 40100", "")), { gas: 0 });
+});

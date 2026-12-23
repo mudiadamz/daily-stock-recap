@@ -37,11 +37,17 @@ export function digitsForWords(text) {
     .replace(ONE_OF, (_, before, _word, unit) => `${before}1 ${unit}`)
     .replace(FRACTION, (_, before, _whole, word) => before + (word.toLowerCase() === "setengah" ? "0,5" : "0,25"))
     .replace(RUN, (match, before, words, offset) => {
-      if (/[0-9]\s*$/.test(before === "" ? "" : text.slice(0, offset + before.length))) return match; // "25 ribu"
+      if (before !== "" && hasDigitBefore(text, offset + before.length)) return match; // "25 ribu"
       const value = numberFromWords(words.toLowerCase());
       if (value === null) return match;
       return before + (isPrice(words) ? `Rp${value}` : String(value));
     });
+}
+
+function hasDigitBefore(text, end) {
+  let index = end - 1;
+  while (/\s/.test(text[index] ?? "")) index--;
+  return /[0-9]/.test(text[index] ?? "");
 }
 
 /** True when a number word is still there, so the line was not fully read. */

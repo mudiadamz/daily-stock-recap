@@ -21,13 +21,25 @@ export function readItems(tokens, text) {
   if (parts.length === 0 || parts.some((part) => part.type === "bad" || part.type === "percent")) return null;
   const shape = parts.map((part) => LETTER[isBigNumber(part) ? "price" : part.type]).join("");
   const repeated = REPEATED.find(({ whole }) => whole.test(shape));
+  const whole = readWhole(text);
   if (!repeated) {
-    const item = readItem(parts, text);
+    const item = readItem(parts, whole);
     return item && [item];
   }
   const items = [...shape.matchAll(repeated.one)]
-    .map((match) => readItem(parts.slice(match.index, match.index + match[0].length), text));
+    .map((match) => readItem(parts.slice(match.index, match.index + match[0].length), whole));
   return items.every(Boolean) ? items : null;
+}
+
+// What the whole text says about every item in it. Read once: a text can hold thousands of items.
+function readWhole(text) {
+  const words = text.toLowerCase().split(/[^\p{L}]+/u);
+  return {
+    text,
+    isAboutGold: words.some((word) => GOLD_OR_SCREEN.has(word)),
+    isCorrection: /(?:^|\s)kurang\s*\d/i.test(text), // "kopi kurang 1" changes an earlier order
+    isAsking: text.includes("?") || words.some((word) => ASKING.has(word)), // "risol yang 5rb ada?"
+  };
 }
 
 const isBigNumber = (part) => part.type === "number" && !part.unit && part.value >= 1_000;
@@ -37,28 +49,28 @@ const isMoreOrLessThanOne = ({ value, unit }) => value !== 1 && SOLD_BY_AMOUNT.h
 function groupNames(tokens, text) {
   const parts = [];
   let run = [];
-  const flush = (next) => {
-    const name = trimName(run, next, tokens);
+  const lastName = tokens.findLastIndex((token) => token.type === "word" && !isFiller(token));
+  const flush = (nameFollows) => {
+    const name = trimName(run, nameFollows);
     if (name.length > 0) parts.push({ type: "name", start: name[0].start, end: name.at(-1).end });
     run = [];
   };
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
     if (token.type === "word") {
       run.push(token);
       continue;
     }
-    flush(token);
+    flush(index < lastName);
     parts.push(token);
   }
-  flush(null);
+  flush(false);
   // "jadi 2 risol 5rb ya": here "jadi" is only "so".
   if (parts[0]?.word?.startsWith("jadi") && parts[1]?.type === "number" && parts[2]?.type === "name") parts.shift();
   return parts;
 }
 
-function trimName(run, next, tokens) {
+function trimName(run, nameFollows) {
   let words = run;
-  const nameFollows = next && tokens.slice(tokens.indexOf(next) + 1).some((token) => token.type === "word" && !isFiller(token));
   if (nameFollows) {
     const verb = words.findLastIndex((token) => ORDER_VERBS.has(token.text.toLowerCase()));
     words = words.slice(verb + 1);
@@ -74,10 +86,9 @@ function trimName(run, next, tokens) {
 // "ikan mas" is carp; "mas" alone is how you address a man.
 const isOneName = (words, index) => /^(?:ikan mas|biaya admin)$/i.test(`${words[index - 1]?.text} ${words[index].text}`);
 
-function readItem(parts, text) {
+function readItem(parts, { text, isAboutGold, isCorrection, isAsking }) {
   const names = parts.filter((part) => part.type === "name");
   let numbers = parts.filter((part) => part.type === "number");
-  const isAboutGold = text.toLowerCase().split(/[^\p{L}]+/u).some((word) => GOLD_OR_SCREEN.has(word));
   let prices = parts.filter((part) => part.type === "price").map((price) => clearK(price, isAboutGold));
   const sizes = [];
 
@@ -100,8 +111,8 @@ function readItem(parts, text) {
   const name = readName([...names, ...sizes], text, count);
   if (!name.name || /^potong$/i.test(name.name) || hasNumberWord(name.name) || !(count.value > 0)) return null;
   if (!Number.isInteger(count.value) && !DIVISIBLE.has(count.unit)) return null;
-  if (/(?:^|\s)kurang\s*\d/i.test(text)) return null; // "kopi kurang 1" changes an earlier order
-  if (!timesMakesSense(parts, [...numbers, ...prices]) || isQuestion(text, numbers)) return null;
+  // "risol yang 5rb ada?" asks; "bisa 2 risol 5rb?" orders.
+  if (isCorrection || !timesMakesSense(parts, [...numbers, ...prices]) || (isAsking && numbers.length === 0)) return null;
 
   if (!perMatches(parts, count) || isSizeByNumber(parts, prices)) return null;
 
@@ -239,10 +250,4 @@ function timesMakesSense(parts, amounts) {
 function isMultiplied(parts, count, price) {
   return parts.some((part, i) => part.type === "times"
     && [parts[i - 1]?.start, parts[i + 1]?.start].sort().join() === [count.start, price.start].sort().join());
-}
-
-// "risol yang 5rb ada?" asks; "bisa 2 risol 5rb?" orders.
-function isQuestion(text, numbers) {
-  if (numbers.length > 0) return false;
-  return text.includes("?") || text.toLowerCase().split(/[^\p{L}]+/u).some((word) => ASKING.has(word));
 }

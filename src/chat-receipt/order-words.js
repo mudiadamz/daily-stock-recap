@@ -108,6 +108,26 @@ export const CITIES = words(`
   jakarta jaksel jakbar jaktim jakut jakpus bogor depok tangerang tangsel bekasi bandung cimahi cirebon semarang solo surakarta
   yogyakarta jogja yogya sleman bantul surabaya sidoarjo gresik malang medan palembang pekanbaru padang batam lampung makassar
   manado denpasar bali balikpapan samarinda banjarmasin pontianak`);
+
+// For "Garut 44100", a place and its postcode. Without the towns that are also goods or everyday words: palu is a
+// hammer, ambon a banana, kuningan brass, batu a stone.
+export const MORE_CITIES = words(`
+  jkt bdg sby cibubur cibinong cikarang serpong bintaro ciputat cileungsi cikampek serang cilegon sukabumi cianjur
+  garut tasikmalaya tasik ciamis majalengka sumedang subang purwakarta karawang indramayu lembang magelang salatiga
+  pekalongan tegal klaten boyolali wonogiri karanganyar sragen sukoharjo kudus jepara rembang demak kendal brebes cilacap
+  purwokerto banyumas purbalingga kebumen purworejo wonosobo temanggung purwodadi grobogan pemalang wonosari kulonprogo
+  gunungkidul mojokerto pasuruan probolinggo jember banyuwangi kediri blitar madiun lamongan tuban bojonegoro ngawi magetan
+  ponorogo pacitan trenggalek tulungagung nganjuk jombang lumajang bondowoso situbondo bangkalan pamekasan sumenep
+  gianyar tabanan singaraja mataram kupang binjai pematangsiantar bukittinggi payakumbuh dumai batusangkar lhokseumawe
+  prabumulih lubuklinggau pangkalpinang tanjungpinang singkawang palangkaraya banjarbaru tarakan bontang parepare kendari
+  mamuju ternate jayapura merauke`);
+export const PROVINCES = words(`
+  jabar jateng jatim jabodetabek banten diy aceh sumut sumbar sumsel riau kepri jambi bengkulu babel kalbar kalteng kalsel
+  kaltim kaltara sulsel sulut sulteng sultra sulbar gorontalo maluku ntb ntt papua`);
+export const ISLANDS = words("jawa sumatera sumatra kalimantan sulawesi"); // only with a side: "Jawa Barat"
+export const SIDES = words("barat timur tengah utara selatan tenggara pusat");
+export const AROUND_A_PLACE = words(`
+  kota kab kabupaten prov provinsi propinsi daerah istimewa khusus ibukota dki kepulauan nusa indonesia di dari area wilayah`);
 export const PEOPLE = words(`
   kak kaka kakak ka kk bang abang bng bu ibu bun bunda pak bapak bpk mba mbak mbk mas sis sist gan bro om tante neng min mimin admin`);
 export const PRONOUNS = words("saya sy aku ak gw gue kamu kita kami dia mereka");
