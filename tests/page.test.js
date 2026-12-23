@@ -12,7 +12,8 @@ const scripts = [...own, ...listScripts("src/chat-receipt/")];
 test("nothing is loaded from or sent to another host", () => {
   const policy = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)[1];
   assert.equal(policy, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'");
-  for (const [, url] of html.matchAll(/<(?:script|link|img|a)\b[^>]*?(?:src|href)="([^"]+)"/g)) assert.match(url, /^(?:\.\/|#)/);
+  const loading = html.replace(/<link rel="canonical"[^>]*>/, ""); // names the page's own address, loads nothing
+  for (const [, url] of loading.matchAll(/<(?:script|link|img|a)\b[^>]*?(?:src|href)="([^"]+)"/g)) assert.match(url, /^(?:\.\/|#)/);
   assert.doesNotMatch(read("styles.css"), /url\(\s*["']?(?:https?:)?\/\//);
   for (const [name, code] of scripts) {
     assert.doesNotMatch(code, /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/, name);
@@ -59,6 +60,20 @@ test("language, description and icons are there", () => {
   const icons = [...html.matchAll(/rel="(?:icon|apple-touch-icon)"[^>]*href="\.\/([^"]+)"/g)];
   assert.equal(icons.length, 2);
   for (const [, icon] of icons) assert.ok(statSync(new URL(`../${icon}`, import.meta.url)).size > 0, icon);
+});
+
+test("a shared link shows what the page does, with a picture of the right size", () => {
+  const live = "https://sisa-stok.vercel.app/";
+  const tag = (name) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1];
+  assert.equal(tag("og:url"), live);
+  assert.match(html, new RegExp(`<link rel="canonical" href="${live}">`));
+  for (const name of ["og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description"]) assert.ok(tag(name), name);
+  assert.equal(tag("twitter:card"), "summary_large_image");
+  assert.equal(tag("twitter:image"), tag("og:image"));
+  assert.ok(tag("og:image").startsWith(live));
+  const png = readFileSync(new URL(`../${tag("og:image").slice(live.length)}`, import.meta.url));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  assert.deepEqual([tag("og:image:width"), tag("og:image:height")], ["1200", "630"]);
 });
 
 test("every field has a label, every button a type", () => {
