@@ -10,6 +10,8 @@ v0.2.0 adds money that goes out, what is left of the day's money, sales without 
 
 The steps of the film (`docs/demo-steps.json`) were run on v0.1.1 and on v0.2.0 side by side: the same texts and numbers in the same places. The only difference is the small "+ Uang keluar" above the sales, so the film stays.
 
+v0.2.0 was checked on https://stok.admuiux.com in headless Chrome at 360 px: the example, a day with an expense moved out of the sales and three more typed, closing, reload with the month still there, undoing. No error, no sideways scroll, all 37 files answer 200, no other host asked. The same steps pass on the first address.
+
 v0.1.0 and v0.1.1 were tested with Node 22.24 (121 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
 
 With v0.1.0 the same browser check was run on the first live address, 360 and 320 px wide, and one evening was typed there by hand at 360 px: the example, a day with a typing mistake, its question, the text copied, the picture, closing, undoing, reload. No error, no other host asked.
@@ -70,7 +72,7 @@ HTML, CSS and scripts together are 260 KB.
 - A recap pasted back as opening stock gives what was left, but not the prices.
 - Profit is not there: what was bought today is not what today's sales cost.
 - Two tabs share one day: the last change wins, but a tab that missed a closing goes on with the closed day instead of taking it back.
-- With 40 items a key press takes about 0.1 s in Chrome slowed down six times. Fine for a warung, slow for a shop with hundreds of items.
+- With 40 items a key press takes 0.15 to 0.4 s in Chrome slowed down six times, with v0.1.1 and v0.2.0 alike when measured one after the other (0.1 s was measured on a quieter computer). Counting alone takes about 7% longer than in v0.1.1. Fine for a warung, slow for a shop with hundreds of items.
 - The browser check and the script that draws `docs/og.png` are in `.work/`, which is not in the repository. The film can be made again from `docs/demo-steps.json`.
 
 ## How it is put together
