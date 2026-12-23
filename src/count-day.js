@@ -278,14 +278,15 @@ function askAboutUnknown(item, items, { questions }) {
   // "risol & kopi 2" is not one of them.
   const isSeveral = /[&+]|\s(?:dan|sama)\s/i.test(item.name);
   const names = isSeveral ? [] : items.filter((other) => other.of("stock", "added").length > 0).map((other) => other.name);
+  const similar = findSimilar(item.name, names);
   const keys = item.entries.map(({ key }) => key);
   questions.push({
     id: `unknown|${item.key}`, text: `${quote(entries[0].source)}: ${item.name} tidak ada di stok awal.`,
     options: [
-      ...findSimilar(item.name, names).map((name) => ({ label: `Itu “${name}”`, action: { type: "same", from: item.key, to: nameKey(name) } })),
+      ...similar.map((name) => ({ label: `Itu “${name}”`, action: { type: "same", from: item.key, to: nameKey(name) } })),
       { label: "Tidak pakai stok, hitung uangnya saja", action: { type: "untracked", key: item.key } },
       { label: "Abaikan", action: { type: "patch", key: keys[0], keys, patch: { isIgnored: true }, note: `${quote(entries[0].source)}: tidak dihitung` } },
-      ...(isSeveral ? [edit(entries[0])] : []),
+      ...(similar.length === 0 ? [edit(entries[0])] : []),
     ],
     field: {
       label: `Stok awal ${item.name}`, kind: "quantity",

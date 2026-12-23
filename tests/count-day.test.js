@@ -233,6 +233,9 @@ test("a name that is not in the stock: few answers, the note itself is right abo
   const [question] = countDay(dayWith("risol 20", "risoles 3")).questions;
   assert.deepEqual(question.options.map(({ label }) => label), ["Itu “risol”", "Tidak pakai stok, hitung uangnya saja", "Abaikan"]);
   assert.equal(question.field.label, "Stok awal risoles");
+  // Nothing alike to offer: then it may be a typing mistake, and the note is what has to change.
+  assert.deepEqual(countDay(dayWith("risol 20", "lmpr 3")).questions[0].options.map(({ label }) => label),
+    ["Tidak pakai stok, hitung uangnya saja", "Abaikan", "Ubah tulisannya"]);
 });
 
 test("the same day is counted once", () => {

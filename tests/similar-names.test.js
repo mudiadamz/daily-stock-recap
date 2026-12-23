@@ -5,7 +5,8 @@ import { findSimilar, isMaybeSame, nameKey } from "../src/similar-names.js";
 
 test("spellings that may be one item", () => {
   for (const [a, b] of [["risol", "risoles"], ["Risol", "risoll"], ["es teh", "esteh"], ["es-teh", "es teh"], ["bakwan", "bakwn"], ["aqua", "akua"],
-    ["pisang goreng", "goreng pisang"], ["nasgor", "nasi goreng"], ["kopi susu", "kopsus"], ["mie ayam", "mi ayam"], ["lemper", "lempar"]]) {
+    ["pisang goreng", "goreng pisang"], ["nasgor", "nasi goreng"], ["kopi susu", "kopsus"], ["mie ayam", "mi ayam"], ["lemper", "lempar"],
+    ["rsiol", "risol"], ["kpoi", "kopi"]]) {
     assert.ok(isMaybeSame(a, b), `${a} / ${b}`);
     assert.ok(isMaybeSame(b, a), `${b} / ${a}`);
   }

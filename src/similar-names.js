@@ -35,15 +35,17 @@ function isCloseWord(a, b) {
   return distance(a, b) <= (Math.max(a.length, b.length) >= 7 ? 2 : 1);
 }
 
-// Letters added, left out or changed between two words.
+// Letters added, left out, changed, or swapped with the next one.
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let before = [];
   for (let i = 1; i <= a.length; i++) {
     const next = [i];
     for (let j = 1; j <= b.length; j++) {
       next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
     }
-    row = next;
+    [before, row] = [row, next];
   }
   return row[b.length];
 }
