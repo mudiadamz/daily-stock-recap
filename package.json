@@ -1,6 +1,6 @@
 {
   "name": "daily-stock-recap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Type what was sold today, see what is left and the total, send the recap. Static page, no dependencies.",
   "private": true,
   "type": "module",

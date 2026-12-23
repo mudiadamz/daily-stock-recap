@@ -2,13 +2,15 @@
 
 ## Status
 
-v0.1.0, 2026-12-23. The page works and is live: https://sisa-stok.vercel.app. The code is at https://github.com/mudiadamz/daily-stock-recap; every push to `main` puts it online again. `.vercelignore` keeps everything the page does not need off the live address.
+v0.1.1, 2026-12-23. The page works and is live: https://stok.admuiux.com. It shows this repository's GitHub Pages site. The code is at https://github.com/mudiadamz/daily-stock-recap; every push to `main` puts it online again.
 
-Tested with Node 22.24 (114 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
+The first address, https://sisa-stok.vercel.app, stays online as it is, without a redirect: notes are saved in the browser under the address they were typed at, so whoever started there keeps them only there. A push to `main` updates it too. Do not remove `vercel.json`, `.vercelignore` or the Vercel project; `.vercelignore` keeps everything the page does not need off that address.
 
-The same browser check was run again on the live address, 360 and 320 px wide, and one evening was typed there by hand at 360 px: the example, a day with a typing mistake, its question, the text copied, the picture, closing, undoing, reload. No error, no other host asked.
+Tested with Node 22.24 (121 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
 
-HTML, CSS and scripts together are 196 KB; the live address sends them as 76 KB.
+With v0.1.0 the same browser check was run on the first live address, 360 and 320 px wide, and one evening was typed there by hand at 360 px: the example, a day with a typing mistake, its question, the text copied, the picture, closing, undoing, reload. No error, no other host asked.
+
+HTML, CSS and scripts together are 205 KB.
 
 ## The five checks (written before any code)
 
@@ -39,7 +41,7 @@ HTML, CSS and scripts together are 196 KB; the live address sends them as 76 KB.
 - "Tutup hari" makes what is left the opening stock, with its prices. A second tap changes nothing, and it can be undone.
 - The recap as WhatsApp text and as a picture, both from the same data. The text can be pasted back as opening stock, without the prices.
 - Sales without any stock already give a total and a recap.
-- 114 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
+- 121 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
 
 ## Left
 
@@ -47,6 +49,7 @@ HTML, CSS and scripts together are 196 KB; the live address sends them as 76 KB.
 - Nobody who runs a warung has tried it. "Clear in ten seconds" is judged from screenshots.
 - The preview of a shared link (`docs/og.png`) is checked by its tags and its size, not yet by sending the link in WhatsApp.
 - Only the day before is kept, for undoing and sending again. There is no history, and no total for a week.
+- Two sums with the same result on one line ("risol 4+2, kopi 5+1") are counted right, but a question about the second shows the first one's text ("kopi 4+2").
 - Money that is not a sale ("bayar listrik 50rb", "utang Bu Sri 20rb") is shown as not read. It is never counted.
 - A recap pasted back as opening stock gives what was left, but not the prices.
 - Cost and profit are not there, only what was sold.
@@ -56,7 +59,7 @@ HTML, CSS and scripts together are 196 KB; the live address sends them as 76 KB.
 
 ## How it is put together
 
-- `src/chat-receipt/` holds modules copied unchanged from the chat-receipt project at commit `40b1501` (v0.1.1): the chat parser (`parse-order`, `order-item`, `order-tokens`, `order-words`, `two-lines`, `number-words`, `amounts`) and `format`, `wrap-text`, `dom`. To update them, copy them again; nothing in them is edited here.
+- `src/chat-receipt/` holds modules copied unchanged from the chat-receipt project at commit `edfec9f` (v0.2.0), without its order list: the chat parser (`parse-order`, `split-line`, `place`, `order-item`, `order-tokens`, `order-words`, `two-lines`, `number-words`, `amounts`) and `format`, `wrap-text`, `dom`. To update them, copy them again; nothing in them is edited here.
 - There is no second parser. A thin layer swaps the words of a stock note ("laku", "tambah", "sisa", "habis") and the names already in the stock for stand-in words, lets the copied parser read the line, and puts them back.
 - The two notes are the only truth. Answers to questions are kept beside them, never written over what the person typed.
 
@@ -74,6 +77,8 @@ On the page: what may disappear. The headline, the privacy sentence and the hint
 - What is left was not on the first screen after "Coba contoh", only the money, while the headline promises both. No test could see that, a screenshot did.
 - "surya 12 2 x 30.000" in the recap: the count could not be told from the name. Now "surya 12: 2 x 30.000".
 - Every key press counted the whole day twice. It took 187 ms with 40 items on a slowed browser, now about half.
-- The page is called Sisa Berapa and its address says sisa-stok: `sisa-berapa.vercel.app` turned out to belong to someone else, seen only while publishing.
+- The page is called Sisa Berapa and its first address said sisa-stok: `sisa-berapa.vercel.app` turned out to belong to someone else, seen only while publishing.
 - The first preview picture cut "habis" in half behind the yellow bar. Only looking at it showed that.
 - While removing answers to make a question shorter, "Ubah tulisannya" also went where it was the only way out: a typing mistake like "rsiol 3". It is back when nothing alike is in the stock, and two swapped letters are now recognised.
+- A long note on one line was slow, and the newer parser alone did not cure it: this project's own layer also went through the whole line again for each item, when putting the typed words back and for "habis". `tests/long-notes.test.js` counts the letters read.
+- With the newer parser "Bandung 40100" is no longer an item but "not read", and that made "risol 4 sisa 16" on the same line unread as well: "sisa" was distrusted whenever anything on the line was not read. All old tests were green; comparing old and new on made-up notes showed it. Now only a "sisa" that stands apart from its item is asked about.
