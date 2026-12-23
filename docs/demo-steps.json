@@ -1,0 +1,43 @@
+{
+  "url": "https://sisa-stok.vercel.app/",
+  "back": "#ffe07a",
+  "ink": "#1d2951",
+  "steps": [
+    {
+      "say": "Warung mau tutup. Sisa stoknya berapa?",
+      "secs": 1.4
+    },
+    {
+      "say": "1. Tulis stok tadi pagi",
+      "type": [
+        "#stock",
+        "risol 20 @5rb\nkopi 15 @3rb\nlemper 12 @4rb"
+      ],
+      "secs": 0.6
+    },
+    {
+      "say": "2. Tulis yang laku",
+      "type": [
+        "#sold",
+        "risol 4, kopi 2\nlemper habis"
+      ],
+      "secs": 0.8
+    },
+    {
+      "say": "3. Sisanya langsung kelihatan",
+      "show": "#count",
+      "secs": 2.2
+    },
+    {
+      "say": "4. Rekapnya tinggal dikirim",
+      "show": "#recap",
+      "secs": 2.4
+    },
+    {
+      "say": "5. Tutup hari. Stok besok sudah terisi",
+      "show": "#close-day",
+      "tap": "#close-day",
+      "secs": 1.6
+    }
+  ]
+}

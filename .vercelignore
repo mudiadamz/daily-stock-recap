@@ -3,3 +3,11 @@ NOTES.md
 README.md
 package.json
 .work
+LICENSE
+.nojekyll
+.gitattributes
+docs/demo-steps.json
+docs/demo.gif
+docs/demo.mp4
+docs/phone.png
+docs/recap.png

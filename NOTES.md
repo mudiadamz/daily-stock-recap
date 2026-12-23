@@ -2,11 +2,13 @@
 
 ## Status
 
-v0.1.0, 2026-12-23. The page works. Not published: no GitHub, no Vercel, no live link.
+v0.1.0, 2026-12-23. The page works and is live: https://sisa-stok.vercel.app. The code is at https://github.com/mudiadamz/daily-stock-recap; every push to `main` puts it online again. `.vercelignore` keeps everything the page does not need off the live address.
 
-Tested with Node 22.24 (113 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
+Tested with Node 22.24 (114 tests) and headless Chrome on Windows 11 at 360 and 320 px wide: the example, a full day, closing it with a double tap, undoing, the next day, a day later, reload, two tabs, sending and copying, blocked, full, missing and damaged storage, and a messy day with 35 questions. Also looked at: the example at 1280 px, and the picture of a day with 42 items. No sideways scroll, no console error, no request to another host. Not yet tried on a real phone.
 
-HTML, CSS and scripts together are 195 KB, 61 KB when compressed.
+The same browser check was run again on the live address, 360 and 320 px wide, and one evening was typed there by hand at 360 px: the example, a day with a typing mistake, its question, the text copied, the picture, closing, undoing, reload. No error, no other host asked.
+
+HTML, CSS and scripts together are 196 KB; the live address sends them as 76 KB.
 
 ## The five checks (written before any code)
 
@@ -37,20 +39,20 @@ HTML, CSS and scripts together are 195 KB, 61 KB when compressed.
 - "Tutup hari" makes what is left the opening stock, with its prices. A second tap changes nothing, and it can be undone.
 - The recap as WhatsApp text and as a picture, both from the same data. The text can be pasted back as opening stock, without the prices.
 - Sales without any stock already give a total and a recap.
-- 113 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
+- 114 `node --test` tests. 78 were written before any code (commit `8e957d6` holds them, failing). `tests/generated-days.test.js` makes up days where the right answer is known: asking is fine, a wrong number without a question is not.
 
 ## Left
 
 - Real phones: the share sheet, the keyboard, and saving a picture inside the browsers of other apps were only simulated.
 - Nobody who runs a warung has tried it. "Clear in ten seconds" is judged from screenshots.
-- Publishing: a repository, a link, a preview picture for shared links (`og:image`), and the link in the README.
+- The preview of a shared link (`docs/og.png`) is checked by its tags and its size, not yet by sending the link in WhatsApp.
 - Only the day before is kept, for undoing and sending again. There is no history, and no total for a week.
 - Money that is not a sale ("bayar listrik 50rb", "utang Bu Sri 20rb") is shown as not read. It is never counted.
 - A recap pasted back as opening stock gives what was left, but not the prices.
 - Cost and profit are not there, only what was sold.
 - Two tabs share one day: the last change wins.
 - With 40 items a key press takes about 0.1 s in Chrome slowed down six times. Fine for a warung, slow for a shop with hundreds of items.
-- The browser check is in `.work/`, which is not in the repository.
+- The browser check and the script that draws `docs/og.png` are in `.work/`, which is not in the repository. The film can be made again from `docs/demo-steps.json`.
 
 ## How it is put together
 
@@ -72,4 +74,6 @@ On the page: what may disappear. The headline, the privacy sentence and the hint
 - What is left was not on the first screen after "Coba contoh", only the money, while the headline promises both. No test could see that, a screenshot did.
 - "surya 12 2 x 30.000" in the recap: the count could not be told from the name. Now "surya 12: 2 x 30.000".
 - Every key press counted the whole day twice. It took 187 ms with 40 items on a slowed browser, now about half.
+- The page is called Sisa Berapa and its address says sisa-stok: `sisa-berapa.vercel.app` turned out to belong to someone else, seen only while publishing.
+- The first preview picture cut "habis" in half behind the yellow bar. Only looking at it showed that.
 - While removing answers to make a question shorter, "Ubah tulisannya" also went where it was the only way out: a typing mistake like "rsiol 3". It is back when nothing alike is in the stock, and two swapped letters are now recognised.

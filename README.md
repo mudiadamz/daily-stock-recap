@@ -3,10 +3,11 @@
 **Ketik yang laku hari ini, langsung tahu sisa stok dan uangnya.**
 
 <p align="center">
-  <img src="docs/phone.png" width="320" alt="Stok awal dan yang laku diketik biasa, di bawahnya muncul sisa risol 26, kopi 13, lemper habis, dan total Rp 74.000">
+  <a href="https://sisa-stok.vercel.app"><img src="docs/demo.gif" width="340" alt="Video: stok pagi dan yang laku diketik, muncul sisa risol 16, kopi 13, lemper habis, rekap Rp 74.000 siap dikirim, lalu hari ditutup dan stok besok sudah terisi"></a>
 </p>
 
-<p align="center">Jalan di HP. Tanpa daftar, tanpa pasang aplikasi.</p>
+<h3 align="center"><a href="https://sisa-stok.vercel.app">Coba sekarang, gratis</a></h3>
+<p align="center">Langsung jalan di HP. Tanpa daftar, tanpa pasang aplikasi.</p>
 
 ## Pernah begini?
 
@@ -28,9 +29,9 @@ Di sini catatannya cukup diketik seperti biasa. Sisanya langsung kelihatan, uang
 2. Tulis yang **Laku hari ini**, misalnya `risol 4, kopi 2`.
 3. Ketuk **Kirim rekap**. Sudah selesai hari itu, ketuk **Tutup hari**.
 
-<p align="center">
-  <img src="docs/recap.png" width="320" alt="Gambar rekap Warung Sari: yang laku, total Rp 74.000, barang masuk, dan sisa stok">
-</p>
+| Sisanya langsung kelihatan | Rekapnya tinggal kirim |
+|---|---|
+| <img src="docs/phone.png" width="300" alt="Stok awal dan yang laku diketik biasa, di bawahnya muncul sisa risol 26, kopi 13, lemper habis, dan total Rp 74.000"> | <img src="docs/recap.png" width="300" alt="Gambar rekap Warung Sari: yang laku, total Rp 74.000, barang masuk, dan sisa stok"> |
 
 ## Yang bisa ditulis
 
@@ -89,9 +90,11 @@ Gratis sampai jalan: saya pasang dulu, kamu coba 3 hari dengan data sendiri. Coc
 - Yang bisa berarti dua hal masuk ke `questions`, tidak dihitung diam-diam.
 - Gambar rekap digambar di canvas, lebar 1200 px. Kirimnya lewat Web Share API; kalau tidak ada, gambarnya disimpan.
 
-Jalankan di komputer sendiri dari folder project ini (ES modules butuh server, tidak bisa dibuka langsung dari file):
+Jalankan di komputer sendiri (ES modules butuh server, tidak bisa dibuka langsung dari file):
 
 ```sh
+git clone https://github.com/mudiadamz/daily-stock-recap.git
+cd daily-stock-recap
 python -m http.server 8000   # lalu buka http://localhost:8000
 node --test "tests/*.test.js" # Node 22
 ```
