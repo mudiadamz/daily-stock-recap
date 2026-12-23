@@ -10,7 +10,9 @@ Tested with Node 22.24 (121 tests) and headless Chrome on Windows 11 at 360 and 
 
 With v0.1.0 the same browser check was run on the first live address, 360 and 320 px wide, and one evening was typed there by hand at 360 px: the example, a day with a typing mistake, its question, the text copied, the picture, closing, undoing, reload. No error, no other host asked.
 
-HTML, CSS and scripts together are 205 KB.
+v0.1.1 was checked on https://stok.admuiux.com in headless Chrome at 360 px wide: the example, a day typed by hand with "Bandung 40100" in it, closing, reload with the notes still there. No error, no sideways scroll, all 30 files answer 200, no other host asked. The same steps pass on the first address, which answers 200 without a redirect.
+
+HTML, CSS and scripts together are 205 KB; the live address sends them as 76 KB.
 
 ## The five checks (written before any code)
 
