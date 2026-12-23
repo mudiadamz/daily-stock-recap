@@ -63,7 +63,7 @@ test("language, description and icons are there", () => {
 });
 
 test("a shared link shows what the page does, with a picture of the right size", () => {
-  const live = "https://sisa-stok.vercel.app/";
+  const live = "https://stok.admuiux.com/";
   const tag = (name) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1];
   assert.equal(tag("og:url"), live);
   assert.match(html, new RegExp(`<link rel="canonical" href="${live}">`));
@@ -74,6 +74,14 @@ test("a shared link shows what the page does, with a picture of the right size",
   const png = readFileSync(new URL(`../${tag("og:image").slice(live.length)}`, import.meta.url));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
   assert.deepEqual([tag("og:image:width"), tag("og:image:height")], ["1200", "630"]);
+});
+
+test("the old address stays a page of its own: notes saved in the browser belong to the address", () => {
+  const settings = JSON.parse(read("vercel.json"));
+  for (const key of ["redirects", "rewrites", "routes"]) assert.equal(settings[key], undefined, key);
+  assert.doesNotMatch(html, /http-equiv="refresh"/i);
+  for (const [name, code] of scripts) assert.doesNotMatch(code, /\blocation\s*(?:\.href\s*)?=[^=]|\blocation\.(?:replace|assign)\b/, name);
+  for (const path of ["index.html", "README.md", "docs/demo-steps.json"]) assert.doesNotMatch(read(path), /vercel\.app/, path);
 });
 
 test("every field has a label, every button a type", () => {

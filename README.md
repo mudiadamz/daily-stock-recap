@@ -3,10 +3,10 @@
 **Ketik yang laku hari ini, langsung tahu sisa stok dan uangnya.**
 
 <p align="center">
-  <a href="https://sisa-stok.vercel.app"><img src="docs/demo.gif" width="340" alt="Video: stok pagi dan yang laku diketik, muncul sisa risol 16, kopi 13, lemper habis, rekap Rp 74.000 siap dikirim, lalu hari ditutup dan stok besok sudah terisi"></a>
+  <a href="https://stok.admuiux.com"><img src="docs/demo.gif" width="340" alt="Video: stok pagi dan yang laku diketik, muncul sisa risol 16, kopi 13, lemper habis, rekap Rp 74.000 siap dikirim, lalu hari ditutup dan stok besok sudah terisi"></a>
 </p>
 
-<h3 align="center"><a href="https://sisa-stok.vercel.app">Coba sekarang, gratis</a></h3>
+<h3 align="center"><a href="https://stok.admuiux.com">Coba sekarang, gratis</a></h3>
 <p align="center">Langsung jalan di HP. Tanpa daftar, tanpa pasang aplikasi.</p>
 
 ## Pernah begini?
