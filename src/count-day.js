@@ -4,7 +4,7 @@ import { formatNumber, formatQuantity } from "./chat-receipt/format.js";
 import { countPrices } from "./count-prices.js";
 import { readNotes } from "./read-notes.js";
 import { findSimilar, isMaybeSame, nameKey } from "./similar-names.js";
-import { findFactor, isContainer, pickBaseUnit } from "./units.js";
+import { findFactor, isAmount, isContainer, pickBaseUnit } from "./units.js";
 import { writeLine } from "./write-notes.js";
 
 const round = (value) => Math.round(value * 1_000) / 1_000;
@@ -98,7 +98,7 @@ const howMany = (kind) => HOW_MANY[kind] ?? "laku berapa?";
 
 const readingOptions = (entry) => entry.readings.map((reading) => ({
   label: `${amount(reading.qty, "", reading.name)}${reading.price ? `, harga ${formatNumber(reading.price)}` : ""}`,
-  action: patchWith(entry, { price: null, ...reading, readings: [], either: null, basis: "each", basisIsClear: true }, amount(reading.qty, "", reading.name)),
+  action: patchWith(entry, { price: null, ...reading, readings: [], either: null }, amount(reading.qty, "", reading.name)),
 }));
 
 function askAboutUnread(entry) {
@@ -148,7 +148,7 @@ function askAboutEntry(entry) {
 
 function groupItems(entries, { knowledge }) {
   const items = new Map();
-  for (const entry of entries) {
+  for (const entry of entries.filter(({ isForAll }) => !isForAll)) {
     const key = resolveKey(entry.name, knowledge.same);
     if (!items.has(key)) items.set(key, createItem(key, entry.name));
     const item = items.get(key);
@@ -158,9 +158,17 @@ function groupItems(entries, { knowledge }) {
     if (nameKey(entry.name) !== key && !item.also.includes(nameKey(entry.name))) item.also.push(nameKey(entry.name));
   }
   const all = [...items.values()];
+  for (const everything of entries.filter(({ isForAll }) => isForAll)) { // "semua habis"
+    for (const item of all) if (item.of("stock", "added").length > 0) placeEntry(item.entries, everything, entries);
+  }
   for (const item of all) item.isOpen = item.entries.some(({ kind, qty }) => kind === null || qty === null);
   const isInStock = (item) => item.of("stock").length > 0;
   return [...all.filter(isInStock), ...all.filter((item) => !isInStock(item))];
+}
+
+function placeEntry(list, entry, order) {
+  const index = list.findIndex((other) => order.indexOf(other) > order.indexOf(entry));
+  list.splice(index < 0 ? list.length : index, 0, entry);
 }
 
 function createItem(key, name) {
@@ -219,21 +227,27 @@ function convertUnits(item, { knowledge, questions }) {
 }
 
 function askAboutUnit(item, unit, entry) {
-  const base = item.unit;
-  const toAction = (value) => ({ type: "factor", key: item.key, from: unit, to: base, value });
-  const label = (value) => `1 ${unit || item.name} = ${amount(value, base)}`;
-  if (isContainer(unit) || base === "" || unit === "kg") {
-    const sizes = isContainer(unit) ? [10, 12, 20, 24, 40] : [];
-    const same = isContainer(unit) ? [] : [{ label: `Sama saja, 1 ${unit} = 1`, action: toAction(1) }];
+  const { key, name, unit: base } = item;
+  const toAction = (value) => ({ type: "factor", key, from: unit, to: base, value });
+  const id = `unit|${factorKey(key, unit, base)}`;
+  if (unit === "") { // "telur 3 kg" in the stock, "telur 2" sold
+    const same = amount(entry.qty, base);
     return {
-      id: `unit|${factorKey(item.key, unit, base)}`, text: `1 ${unit} ${item.name} itu berapa${base ? ` ${base}` : ""}?`,
-      options: [...same, ...sizes.map((value) => ({ label: label(value), action: toAction(value) }))],
-      field: { label: `Isi 1 ${unit}`, kind: "quantity", toAction },
+      id, text: `${quote(entry.source)}: stoknya dihitung per ${base}. Ini ${same}?`, field: null,
+      options: [{ label: `Ya, ${same}`, action: toAction(1) }, ignore(entry), edit(entry)],
+    };
+  }
+  const field = { label: `Isi 1 ${unit}`, kind: "quantity", toAction };
+  if (isContainer(unit) || isAmount(unit) || isAmount(base)) {
+    const sizes = isContainer(unit) && !isAmount(base) ? [10, 12, 20, 24, 40] : [];
+    return {
+      id, text: `1 ${unit} ${name} itu berapa${base ? ` ${base}` : ""}?`, field,
+      options: sizes.map((value) => ({ label: `1 ${unit} = ${amount(value, base)}`, action: toAction(value) })),
     };
   }
   return {
-    id: `unit|${factorKey(item.key, unit, base)}`, text: `${quote(entry.source)}: stoknya dihitung per ${base}. ${amount(entry.qty, unit)} itu ${amount(entry.qty, base)}?`,
-    options: [{ label: `Ya, ${amount(entry.qty, base)}`, action: toAction(1) }, ignore(entry), edit(entry)], field: null,
+    id, text: `Stok ${name} ditulis ${base ? `per ${base}` : "tanpa satuan"}. 1 ${unit} itu 1${base ? ` ${base}` : ""} juga?`, field,
+    options: [{ label: "Ya, sama saja", action: toAction(1) }],
   };
 }
 
@@ -245,9 +259,11 @@ const countSold = (item) => {
 function askAboutUnknown(item, items, { questions }) {
   countSold(item);
   item.isOpen = true;
-  const entries = item.entries.filter(({ kind }) => kind !== null);
-  if (entries.length === 0) return;
-  const names = items.filter((other) => other.isInStock || other.of("stock", "added").length > 0).map((other) => other.name);
+  const entries = item.entries.filter(({ kind, qty }) => kind !== null && qty !== null);
+  if (entries.length === 0) return; // first how many, then of what
+  // "risol & kopi 2" is not one of them.
+  const isSeveral = /[&+]|\s(?:dan|sama)\s/i.test(item.name);
+  const names = isSeveral ? [] : items.filter((other) => other.of("stock", "added").length > 0).map((other) => other.name);
   const keys = item.entries.map(({ key }) => key);
   questions.push({
     id: `unknown|${item.key}`, text: `${quote(entries[0].source)}: ${item.name} tidak ada di stok awal.`,
@@ -255,6 +271,7 @@ function askAboutUnknown(item, items, { questions }) {
       ...findSimilar(item.name, names).map((name) => ({ label: `Itu “${name}”`, action: { type: "same", from: item.key, to: nameKey(name) } })),
       { label: "Tidak pakai stok, hitung uangnya saja", action: { type: "untracked", key: item.key } },
       { label: "Abaikan", action: { type: "patch", key: keys[0], keys, patch: { isIgnored: true }, note: `${quote(entries[0].source)}: tidak dihitung` } },
+      edit(entries[0]),
     ],
     field: {
       label: `Stok awal ${item.name}`, kind: "quantity",

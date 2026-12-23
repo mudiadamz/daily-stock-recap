@@ -1,7 +1,7 @@
 // Which names could be one item. It only suggests: the person decides.
 
-/** The same for every way to write one name with capitals and spaces. */
-export const nameKey = (name) => name.toLowerCase().trim().replace(/\s+/g, " ");
+/** The same for every way to write one name with capitals, spaces, dashes and brackets. */
+export const nameKey = (name) => name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}.,']+/gu, " ").trim() || name.trim();
 
 const wordsOf = (name) => nameKey(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const digitsOf = (words) => words.filter((word) => /\d/.test(word)).sort().join(" ");

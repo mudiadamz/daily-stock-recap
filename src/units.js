@@ -14,13 +14,16 @@ export function unitKey(unit) {
   return SAME_UNIT.get(low) ?? low;
 }
 
+// These hold an amount: a bottle of petrol from a stock in litres. An egg from a kilo of eggs is a piece.
+const HOLDERS = new Set(["", "botol", "gelas", "bungkus", "kaleng", "pouch", "sachet", "porsi", "piring", "mangkok"]);
+
 const isAmount = (unit) => SOLD_BY_AMOUNT.has(unit);
 const rank = (unit) => (CONTAINERS.has(unit) ? 3 : unit === "ons" ? 2 : isAmount(unit) ? 1 : 0);
 
 /** What an item is counted in: the smallest unit used for it, the first one when there are several. */
 export function pickBaseUnit(units) {
   // "telur 3 kg" in the stock and "telur 2" sold: no unit is not a smaller unit.
-  const candidates = isAmount(units[0]) ? units.filter(Boolean) : units;
+  const candidates = isAmount(units[0]) ? units.filter((unit) => !HOLDERS.has(unit)) : units;
   return candidates.reduce((best, unit) => (rank(unit) < rank(best) ? unit : best), candidates[0] ?? "");
 }
 
@@ -34,4 +37,5 @@ export function findFactor(from, to) {
   return null;
 }
 
+export { isAmount };
 export const isContainer = (unit) => CONTAINERS.has(unit);

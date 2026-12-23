@@ -84,7 +84,7 @@ function unpack(kept, hasNeighbours) {
 
 const KINDS = ["stock", "sold", "added", "lost", "left"];
 const PATCH = {
-  isIgnored: (value) => value === true, name: (value) => isText(value) && value !== "", qty: isPrice, kind: (value) => KINDS.includes(value),
+  isIgnored: (value) => value === true, name: (value) => isText(value) && value !== "", unit: isText, qty: isPrice, kind: (value) => KINDS.includes(value),
   price: (value) => value === null || isPrice(value), either: (value) => value === null || isPrice(value), question: (value) => value === null,
   basis: (value) => value === "each" || value === "total", basisIsClear: (value) => typeof value === "boolean",
   readings: (value) => Array.isArray(value) && value.length === 0,

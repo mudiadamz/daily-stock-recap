@@ -3,7 +3,7 @@
 import { COUNT_UNITS } from "./chat-receipt/order-words.js";
 import { NOT_YET, PHRASES } from "./stock-words.js";
 
-const KIND_LETTERS = { stock: "s", sold: "t", added: "p", lost: "r", left: "l", empty: "h", emptyCount: "j", unsure: "v", zero: "z" };
+const KIND_LETTERS = { stock: "s", sold: "t", added: "p", lost: "r", left: "l", empty: "h", emptyCount: "j", unsure: "v", zero: "z", paid: "k" };
 const LETTER_KINDS = new Map(Object.entries(KIND_LETTERS).map(([kind, letter]) => [letter, kind]));
 const STAND_IN = /qz(?:m[a-z][bcdfghjk]+|n[bcdfghjk]+)/g;
 
@@ -17,7 +17,7 @@ function letters(index) {
   return index.toString(8).padStart(5, "0").replace(/\d/g, (digit) => "bcdfghjk"[digit]);
 }
 
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"); // no "\\-": the u flag refuses it
 
 /** One pattern for all names already in the stock, the longest first. */
 export function createNamePattern(names) {
