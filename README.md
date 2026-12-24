@@ -114,3 +114,7 @@ Catatan pengerjaan, keputusan tersulit, dan kesalahannya ada di [NOTES.md](NOTES
 ## English summary
 
 A static page for small food stalls and shops in Indonesia. Type the opening stock and what was sold, the way people already write it in their phone's notes, and get what is left, the total, and a recap to send as WhatsApp text or as a picture. Expenses can be typed too, for what is left of the day's money. Closing the day turns what is left into the next opening stock and adds the day to the month. Anything that can mean two things is asked, never guessed. Vanilla JavaScript, no dependencies, no build step, no requests to other hosts. MIT licence.
+
+## Pembuatnya
+
+Dibuat oleh [Adam Mudianto](https://mudiadamz.github.io/speaking/), developer lead. Membuat software sejak 2015. Ada yang mau ditanyakan? Sapa saja di [Threads @adm.uiux](https://www.threads.com/@adm.uiux).
