@@ -71,14 +71,6 @@ Warung, kantin, jajanan, gerobak, titip jual. Siapa pun yang mencatat jualannya 
 
 **Sisa uang itu untung?** Belum tentu. Belanja hari ini bisa dipakai beberapa hari, jadi sisa uang yang kecil belum berarti rugi.
 
-## Barangnya sudah terlalu banyak buat diketik sendiri?
-
-Saya bisa pasangkan yang jalan sendiri untuk usahamu, misalnya stok yang berkurang sendiri tiap ada pesanan, atau rekap penjualan yang sudah ada di WhatsApp sebelum toko buka.
-
-Gratis sampai jalan: saya pasang dulu, kamu coba 3 hari dengan data sendiri. Cocok, baru bayar.
-
-**[Lihat jasa otomatisasinya](https://admuiux.com/checkout/jasa-automation)**
-
 ---
 
 ## Buat developer
