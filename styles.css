@@ -256,3 +256,10 @@ textarea { display: block; line-height: 1.5; resize: vertical; border: 2px solid
 
 /* ---- Who made it ---- */
 .maker { padding: 1.1rem 1rem 1.3rem; font-size: .92rem; text-align: center; }
+
+/* ---- How it works: only before the first note ---- */
+.guide h2 { font-size: 1.1rem; }
+.guide ol { margin: .6rem 0 0; padding-left: 1.3rem; }
+.guide li { margin-top: .5rem; }
+.guide b { font-weight: 600; }
+.has-notes .guide, .is-started .guide { display: none; }
