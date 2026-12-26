@@ -30,7 +30,13 @@ test("the page says that the notes are kept on this phone, and which button remo
 });
 
 test("the privacy sentence stays in sight next to the button that removes the notes", () => {
-  assert.match(html, /id="clear-all"[^>]*>[^<]+<\/button>\s*<p class="privacy">Catatan ini tidak dikirim ke mana pun\.<\/p>/);
+  const [recap] = html.match(/^( *)<section\b[^>]*\bid="recap"[\s\S]*?^\1<\/section>/m); // up to its own end, not that of the section inside it
+  const [, sentence] = recap.match(/id="clear-all"[^>]*>[^<]+<\/button>\s*<p class="privacy">([^<]+)<\/p>/);
+  assert.equal(sentence, "Catatan ini tidak dikirim ke mana pun. Di iPhone bisa hilang sendiri kalau lama tidak dibuka, jadi kirim rekapnya sesekali, biar ada salinannya.");
+  // The first sentence gives way once there are notes, so no other rule may hide a privacy sentence.
+  const hiding = [...read("styles.css").matchAll(/([^{}]+)\{[^{}]*(?:display:\s*none|visibility:\s*hidden)[^{}]*\}/g)];
+  const hidden = hiding.flatMap(([, selectors]) => selectors.split(",")).map((selector) => selector.trim()).filter((selector) => selector.includes(".privacy"));
+  assert.deepEqual(hidden, [".is-started .notes .privacy"]);
 });
 
 test("typed text never becomes HTML", () => {
