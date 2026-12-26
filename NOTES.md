@@ -59,6 +59,7 @@ HTML, CSS and scripts together are 260 KB.
 ## Left
 
 - Real phones: the share sheet, the keyboard, and saving a picture inside the browsers of other apps were only simulated.
+- The page says that notes can disappear on an iPhone: Safari may delete what a site saved after seven days of Safari use without a visit to that site (https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). Not tried on a real iPhone.
 - Nobody who runs a warung has tried it. "Clear in ten seconds" is judged from screenshots.
 - The preview of a shared link (`docs/og.png`) is checked by its tags and its size, not yet by sending the link in WhatsApp.
 - Only the day before is kept whole, for undoing and sending again. Of older days only the date and the money are left, not the goods. There is no total for a week.

@@ -25,6 +25,7 @@ test("the page says that the notes are kept on this phone, and which button remo
   const [, sentence] = html.match(/<p class="privacy">([^<]+)<\/p>\s*<noscript>/);
   assert.match(sentence, /tidak dikirim ke mana pun/);
   assert.match(sentence, /tersimpan di HP ini sampai kamu ketuk Kosongkan/);
+  assert.match(sentence, /di iPhone bisa hilang sendiri kalau lama tidak dibuka, jadi salin sesekali/);
   assert.match(html, /<button[^>]*id="clear-all"[^>]*>Kosongkan/);
 });
 
